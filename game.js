@@ -3832,12 +3832,13 @@
       this.pendingBuffOptions = options;
       this.dom.buffCardsContainer.innerHTML = "";
       this.dom.buffSubtitle.textContent =
-        "Nhấn phím 1, 2 hoặc 3 để chọn buff. Cấp độ buff cộng dồn không giới hạn.";
+        "Nhấp vào thẻ hoặc nhấn phím 1, 2, 3 để chọn buff. Cấp độ buff cộng dồn không giới hạn.";
 
       options.forEach((def, index) => {
         const curLv = this.buffs.getLevel(def.id);
         const nextLv = curLv + 1;
-        const card = document.createElement("div");
+        const card = document.createElement("button");
+        card.type = "button";
         card.className = "buff-card";
         card.style.setProperty("--card-accent", def.color);
         card.innerHTML = `
@@ -3849,6 +3850,7 @@
           <div class="buff-card-desc">${def.describe(nextLv)}</div>
           <div class="buff-card-cta">Chọn nâng cấp →</div>
         `;
+        card.addEventListener("click", () => this.chooseBuff(index));
         this.dom.buffCardsContainer.appendChild(card);
       });
     }
