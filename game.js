@@ -20,6 +20,7 @@
     ATTACK_SURGE_DURATION: 11,
     BASE_DRAW_CHARGE_TIME: 0.55,
     SHOT_COOLDOWN: 0.24,
+    TERRAIN_SEGMENT_WIDTH: 180,
     STORAGE_KEY: "stickman_archer_parabolic_stats_v1",
   };
 
@@ -909,6 +910,9 @@
       this.victoryTimer = 0;
       this.cooldownTimer = 0;
       this.animTime = 0;
+      this.velocityX = 0;
+      this.velocityY = 0;
+      this.grounded = true;
     }
 
     getBowPos() {
@@ -999,9 +1003,10 @@
   }
 
   class SupplyOrb {
-    constructor(kind) {
+    constructor(kind, centerX = 640) {
       this.kind = kind; // "shield" | "heal" | "attack"
-      this.x = randRange(440, 860);
+      this.centerX = centerX;
+      this.x = centerX + randRange(-220, 220);
       this.baseY = randRange(130, 275);
       this.y = this.baseY;
       this.vx = randRange(-26, 26);
@@ -1025,7 +1030,7 @@
       this.phase += dt * 3;
       this.life -= dt;
       this.x += this.vx * dt;
-      if (this.x < 400 || this.x > 920) this.vx *= -1;
+      if (this.x < this.centerX - 240 || this.x > this.centerX + 240) this.vx *= -1;
       this.y = this.baseY + Math.sin(this.phase) * 14;
       if (this.life <= 0) this.remove = true;
     }
@@ -1211,7 +1216,7 @@
   }
 
   class Arrow {
-    constructor({ x, y, vx, vy, damage, mods, volleyId }) {
+    constructor({ x, y, vx, vy, damage, mods, volleyId, endlessMode = false }) {
       this.x = x;
       this.y = y;
       this.prevX = x;
@@ -1224,6 +1229,7 @@
       this.damage = damage;
       this.mods = mods;
       this.volleyId = volleyId;
+      this.endlessMode = endlessMode;
 
       this.remainingPierces = mods.pierceCount;
       this.pierceIndex = 0;
@@ -1303,14 +1309,18 @@
       this.trail.push({ x: this.x, y: this.y });
       if (this.trail.length > 14) this.trail.shift();
 
-      if (this.x < -120 || this.x > CONFIG.WORLD_W + 120 || this.y > CONFIG.WORLD_H + 120 || this.y < -900) {
+      if (
+        (!this.endlessMode && (this.x < -120 || this.x > CONFIG.WORLD_W + 120)) ||
+        this.y > CONFIG.WORLD_H + 120 ||
+        this.y < -900
+      ) {
         this.remove = true;
       }
     }
   }
 
   class EnemyProjectile {
-    constructor({ x, y, vx, vy, damage, color, radius = 6, kind = "arrow" }) {
+    constructor({ x, y, vx, vy, damage, color, radius = 6, kind = "arrow", endlessMode = false }) {
       this.x = x;
       this.y = y;
       this.prevX = x;
@@ -1321,6 +1331,7 @@
       this.color = color;
       this.radius = radius;
       this.kind = kind;
+      this.endlessMode = endlessMode;
       this.angle = Math.atan2(vy, vx);
       this.trail = [{ x, y }];
       this.remove = false;
@@ -1336,7 +1347,10 @@
       this.trail.push({ x: this.x, y: this.y });
       if (this.trail.length > 10) this.trail.shift();
 
-      if (this.x < -120 || this.x > CONFIG.WORLD_W + 120 || this.y > CONFIG.WORLD_H + 120) {
+      if (
+        (!this.endlessMode && (this.x < -120 || this.x > CONFIG.WORLD_W + 120)) ||
+        this.y > CONFIG.WORLD_H + 120
+      ) {
         this.remove = true;
       }
     }
@@ -1452,6 +1466,44 @@
     }
   }
 
+  class TerrainManager {
+    constructor() {
+      this.segments = [];
+      this.nextX = -360;
+      this.lastY = 535;
+      this.nextId = 1;
+    }
+
+    ensureThrough(x) {
+      while (this.nextX < x) {
+        this.lastY = clamp(this.lastY + randInt(-42, 42), 420, 610);
+        const platform = {
+          x: this.nextX,
+          y: this.lastY,
+          w: CONFIG.TERRAIN_SEGMENT_WIDTH,
+          h: 22,
+          kind: "terrain",
+        };
+        this.segments.push({ id: this.nextId++, platform });
+        this.nextX += CONFIG.TERRAIN_SEGMENT_WIDTH;
+      }
+    }
+
+    surfaceAt(x) {
+      const segment = this.segments.find(({ platform }) => x >= platform.x && x < platform.x + platform.w);
+      return segment ? segment.platform.y : this.lastY;
+    }
+
+    segmentAhead(x, offset = 0) {
+      return this.segments.find(({ platform }) => x >= platform.x && x < platform.x + platform.w) ||
+        this.segments.find(({ platform }) => platform.x >= x + offset);
+    }
+
+    discardBehind(x) {
+      this.segments = this.segments.filter(({ platform }) => platform.x + platform.w > x - 1500);
+    }
+  }
+
   /* =========================================================================
    * 9. RENDERER (SEPARATE FROM GAME LOGIC)
    * ========================================================================= */
@@ -1487,6 +1539,7 @@
       this.viewScale = Math.min(scaleX, scaleY);
       this.offsetX = (w - CONFIG.WORLD_W * this.viewScale) * 0.5;
       this.offsetY = (h - CONFIG.WORLD_H * this.viewScale) * 0.5;
+      this.cameraX = 0;
     }
 
     screenToWorld(clientX, clientY) {
@@ -1494,7 +1547,7 @@
       const sx = clientX - rect.left;
       const sy = clientY - rect.top;
       return {
-        x: (sx - this.offsetX) / this.viewScale,
+        x: (sx - this.offsetX) / this.viewScale + this.cameraX,
         y: (sy - this.offsetY) / this.viewScale,
       };
     }
@@ -1514,22 +1567,28 @@
       const shakeX = world.shake > 0 ? (Math.random() - 0.5) * world.shake * 2 : 0;
       const shakeY = world.shake > 0 ? (Math.random() - 0.5) * world.shake * 2 : 0;
 
-      ctx.translate(this.offsetX + shakeX * this.viewScale, this.offsetY + shakeY * this.viewScale);
+      ctx.translate(
+        this.offsetX + shakeX * this.viewScale - (world.cameraX || 0) * this.viewScale,
+        this.offsetY + shakeY * this.viewScale
+      );
       ctx.scale(this.viewScale, this.viewScale);
 
       // Distant parallax mountains inside world space
-      this.drawMountains(ctx);
+      if (world.endlessMode) this.drawEndlessBackdrop(ctx, world.cameraX || 0);
+      else this.drawMountains(ctx);
 
-      // Subtle center divider aura
-      ctx.save();
-      ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
-      ctx.setLineDash([6, 10]);
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.moveTo(CONFIG.WORLD_W * 0.48, 70);
-      ctx.lineTo(CONFIG.WORLD_W * 0.48, CONFIG.WORLD_H - 30);
-      ctx.stroke();
-      ctx.restore();
+      if (!world.endlessMode) {
+        // Subtle center divider aura
+        ctx.save();
+        ctx.strokeStyle = "rgba(148, 163, 184, 0.08)";
+        ctx.setLineDash([6, 10]);
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(CONFIG.WORLD_W * 0.48, 70);
+        ctx.lineTo(CONFIG.WORLD_W * 0.48, CONFIG.WORLD_H - 30);
+        ctx.stroke();
+        ctx.restore();
+      }
 
       // Obstacles
       world.obstacles.forEach((obs) => this.drawObstacle(ctx, obs));
@@ -1565,6 +1624,19 @@
       world.floatingTexts.forEach((ft) => this.drawFloatingText(ctx, ft));
 
       ctx.restore();
+    }
+
+    drawEndlessBackdrop(ctx, cameraX) {
+      ctx.fillStyle = "rgba(15, 23, 42, 0.5)";
+      ctx.beginPath();
+      ctx.moveTo(cameraX - 100, CONFIG.WORLD_H);
+      for (let x = cameraX - 100; x <= cameraX + CONFIG.WORLD_W + 100; x += 80) {
+        const y = 410 + Math.sin(x * 0.0017) * 55 + Math.sin(x * 0.0043) * 24;
+        ctx.lineTo(x, y);
+      }
+      ctx.lineTo(cameraX + CONFIG.WORLD_W + 100, CONFIG.WORLD_H);
+      ctx.closePath();
+      ctx.fill();
     }
 
     drawBackground(ctx, cw, ch, time) {
@@ -1650,7 +1722,7 @@
       ctx.fill();
 
       // Top glowing rim
-      ctx.fillStyle = plat.kind === "player" ? "#38bdf8" : "#64748b";
+      ctx.fillStyle = plat.kind === "player" ? "#38bdf8" : plat.kind === "terrain" ? "#34d399" : "#64748b";
       this.roundRect(ctx, plat.x, plat.y, plat.w, 4, 3);
       ctx.fill();
       ctx.restore();
@@ -2251,6 +2323,7 @@
       this.buffs = new BuffSystem();
       this.score = new ScoreSystem();
       this.waveManager = new WaveManager();
+      this.terrainManager = new TerrainManager();
 
       this.canvas = document.getElementById("game-canvas");
       this.arenaContainer = document.getElementById("arena-container");
@@ -2265,6 +2338,11 @@
       this.gold = 0;
       this.orbSpawnTimer = 7;
       this.volleyOutcomes = new Map();
+      this.endlessMode = false;
+      this.endlessLevel = 1;
+      this.endlessXp = 0;
+      this.endlessSpawnTimer = 1.4;
+      this.keysDown = new Set();
 
       this.player = null;
       this.platforms = [];
@@ -2321,6 +2399,10 @@
         hudArrows: document.getElementById("hud-arrows"),
         hudTimer: document.getElementById("hud-timer"),
         soundIcon: document.getElementById("sound-icon"),
+        endlessXp: document.getElementById("endless-xp"),
+        endlessLevel: document.getElementById("endless-level"),
+        endlessXpText: document.getElementById("endless-xp-text"),
+        endlessXpFill: document.getElementById("endless-xp-fill"),
 
         waveBanner: document.getElementById("wave-banner"),
         waveBannerTitle: document.getElementById("wave-banner-title"),
@@ -2395,7 +2477,25 @@
             this.resumeGame();
           }
         }
+        if (["w", "a", "d", "ArrowUp", "ArrowLeft", "ArrowRight", "j", "J"].includes(e.key)) {
+          e.preventDefault();
+        }
+        this.keysDown.add(e.key.toLowerCase());
+        if (this.endlessMode && (e.key.toLowerCase() === "j") && this.state === GAME_STATE.PLAYING) {
+          this.fireAtNearestEnemy();
+        }
+        if (
+          this.endlessMode &&
+          (e.key.toLowerCase() === "w" || e.key === "ArrowUp") &&
+          this.state === GAME_STATE.PLAYING &&
+          this.player?.grounded
+        ) {
+          this.player.velocityY = -440;
+          this.player.grounded = false;
+        }
       });
+      window.addEventListener("keyup", (e) => this.keysDown.delete(e.key.toLowerCase()));
+      window.addEventListener("blur", () => this.keysDown.clear());
 
       // Pointer Events for unified Mouse + Touch aiming
       this.canvas.addEventListener("pointerdown", (e) => this.onPointerDown(e));
@@ -2407,6 +2507,10 @@
       document.getElementById("btn-play").addEventListener("click", () => {
         this.audio.unlock();
         this.startNewGame();
+      });
+      document.getElementById("btn-endless").addEventListener("click", () => {
+        this.audio.unlock();
+        this.startNewGame(true);
       });
       document.getElementById("btn-menu-stats").addEventListener("click", () => this.openStats(GAME_STATE.MENU));
       document.getElementById("btn-pause").addEventListener("click", () => {
@@ -2421,7 +2525,7 @@
 
       // Pause buttons
       document.getElementById("btn-resume").addEventListener("click", () => this.resumeGame());
-      document.getElementById("btn-restart-pause").addEventListener("click", () => this.startNewGame());
+      document.getElementById("btn-restart-pause").addEventListener("click", () => this.startNewGame(this.endlessMode));
       document.getElementById("btn-pause-stats").addEventListener("click", () => this.openStats(GAME_STATE.PAUSED));
       document.getElementById("btn-pause-menu").addEventListener("click", () => this.returnToMenu());
 
@@ -2432,7 +2536,7 @@
       this.dom.btnUpHeal.addEventListener("click", () => this.buyPercentHeal());
 
       // Game Over buttons
-      document.getElementById("btn-retry").addEventListener("click", () => this.startNewGame());
+      document.getElementById("btn-retry").addEventListener("click", () => this.startNewGame(this.endlessMode));
       document.getElementById("btn-go-stats").addEventListener("click", () => this.openStats(GAME_STATE.GAME_OVER));
       document.getElementById("btn-go-menu").addEventListener("click", () => this.returnToMenu());
 
@@ -2517,6 +2621,7 @@
 
     returnToMenu() {
       this.syncMenuStats();
+      this.dom.endlessXp.classList.add("hidden");
       this.showScreen(GAME_STATE.MENU);
     }
 
@@ -2532,7 +2637,8 @@
     }
 
     /* ================= GAME FLOW ================= */
-    startNewGame() {
+    startNewGame(endlessMode = false) {
+      this.endlessMode = endlessMode;
       this.wave = 1;
       this.gold = 0;
       this.buffs.reset();
@@ -2546,8 +2652,29 @@
       this.floatingTexts = [];
       this.shockwaves = [];
       this.shake = 0;
+      this.endlessLevel = 1;
+      this.endlessXp = 0;
+      this.endlessSpawnTimer = 1.4;
+      this.keysDown.clear();
+      this.dom.endlessXp.classList.toggle("hidden", !endlessMode);
 
-      this.setupWave(1);
+      if (endlessMode) {
+        this.terrainManager = new TerrainManager();
+        this.terrainManager.ensureThrough(2600);
+        this.platforms = this.terrainManager.segments.map(({ platform }) => platform);
+        this.obstacles = [];
+        this.enemies = [];
+        this.player.x = 200;
+        this.player.y = this.terrainManager.surfaceAt(this.player.x);
+        this.player.grounded = true;
+        this.waveTimer = 0;
+        this.waveTransitionLock = false;
+        this.score.resetWave();
+        this.showWaveBanner("SINH TỒN VÔ TẬN", "W/A/D hoặc ←/↑/→ để di chuyển • J để bắn");
+        this.updateEndlessXpHud();
+      } else {
+        this.setupWave(1);
+      }
       this.showScreen(GAME_STATE.PLAYING);
       this.renderBuffStrip();
       this.updateHUD();
@@ -2590,6 +2717,111 @@
       const hpTag = arena.waveScale > 1.05 ? ` (HP ×${arena.waveScale.toFixed(1)})` : "";
       this.showWaveBanner(`WAVE ${waveNum}`, `${this.enemies.length} Kẻ địch: ${enemyNames}${hpTag}`);
       this.updateHUD();
+    }
+
+    updateEndlessPlayer(dt) {
+      const moveLeft = this.keysDown.has("a") || this.keysDown.has("arrowleft");
+      const moveRight = this.keysDown.has("d") || this.keysDown.has("arrowright");
+      this.player.velocityX = (Number(moveRight) - Number(moveLeft)) * 235;
+      this.player.x = Math.max(20, this.player.x + this.player.velocityX * dt);
+
+      const oldY = this.player.y;
+      this.player.velocityY += CONFIG.GRAVITY * dt;
+      this.player.y += this.player.velocityY * dt;
+      const groundY = this.terrainManager.surfaceAt(this.player.x);
+      if (this.player.y >= groundY && (oldY <= groundY || this.player.grounded)) {
+        this.player.y = groundY;
+        this.player.velocityY = 0;
+        this.player.grounded = true;
+      } else {
+        this.player.grounded = false;
+      }
+
+      this.player.aimAngle = 0;
+      this.terrainManager.ensureThrough(this.player.x + 2300);
+      this.terrainManager.discardBehind(this.player.x);
+      this.platforms = this.terrainManager.segments.map(({ platform }) => platform);
+
+      this.wave = 1 + Math.floor(this.waveTimer / 40);
+      this.endlessSpawnTimer -= dt;
+      const aliveCount = this.enemies.filter((enemy) => !enemy.dead).length;
+      if (this.endlessSpawnTimer <= 0 && aliveCount < 7) {
+        this.spawnEndlessEnemy();
+        this.endlessSpawnTimer = Math.max(1.7, 3.8 - this.wave * 0.08) + randRange(0, 0.8);
+      }
+      this.enemies = this.enemies.filter((enemy) => enemy.x > this.player.x - 1450);
+    }
+
+    spawnEndlessEnemy() {
+      const segment = this.terrainManager.segmentAhead(this.player.x + 460);
+      if (!segment) return;
+      const typeKey = this.waveManager.pickEnemyType(this.wave, 0);
+      const waveScale = (1 + (this.wave - 1) * 0.18) * Math.pow(1.09, Math.max(0, this.wave - 1));
+      const enemy = new Enemy(
+        this.waveManager.nextEnemyId++,
+        ENEMY_TYPES[typeKey],
+        segment.platform,
+        waveScale,
+        this.wave
+      );
+      enemy.x = clamp(this.player.x + randRange(480, 720), segment.platform.x + 24, segment.platform.x + segment.platform.w - 24);
+      enemy.patrolDir = -1;
+      this.enemies.push(enemy);
+    }
+
+    getXpToNextLevel() {
+      return 100 + (this.endlessLevel - 1) * 35;
+    }
+
+    addEndlessExperience(enemy) {
+      const xpByType = { normal: 12, fast: 16, armored: 22, tank: 30, elite: 45 };
+      const earned = xpByType[enemy.type] || 12;
+      this.endlessXp += earned;
+      this.spawnFloatingText(enemy.x, enemy.y - 36, `+${earned} XP`, "#c084fc", 13);
+      this.updateEndlessXpHud();
+    }
+
+    updateEndlessXpHud() {
+      if (!this.endlessMode) return;
+      const required = this.getXpToNextLevel();
+      this.dom.endlessLevel.textContent = `LV ${this.endlessLevel}`;
+      this.dom.endlessXpText.textContent = `${this.endlessXp} / ${required} XP`;
+      this.dom.endlessXpFill.style.width = `${clamp((this.endlessXp / required) * 100, 0, 100)}%`;
+      this.dom.hudWave.textContent = `LV ${this.endlessLevel}`;
+    }
+
+    offerEndlessLevelUp() {
+      const required = this.getXpToNextLevel();
+      if (!this.endlessMode || this.endlessXp < required || this.state !== GAME_STATE.PLAYING) return;
+      this.endlessXp -= required;
+      this.endlessLevel += 1;
+      this.audio.playBuffSelect();
+      this.updateEndlessXpHud();
+      const options = this.buffs.getEligibleOptions(3);
+      if (options.length > 0) {
+        this.renderBuffSelection(options);
+        this.dom.buffSubtitle.textContent = `Lên cấp ${this.endlessLevel}! Chọn 1 buff ngẫu nhiên để tiếp tục sinh tồn.`;
+        this.showScreen(GAME_STATE.BUFF_SELECT);
+      }
+    }
+
+    fireAtNearestEnemy() {
+      if (!this.player || this.player.cooldownTimer > 0 || this.state !== GAME_STATE.PLAYING) return;
+      const targets = this.enemies.filter((enemy) => !enemy.dead && enemy.x > this.player.x);
+      const target = targets.sort((a, b) => a.x - b.x)[0];
+      const bowPos = this.player.getBowPos();
+      const angle = target
+        ? clamp(Math.atan2(target.y - 42 * target.scale - bowPos.y, target.x - bowPos.x), -0.75, 0.35)
+        : -0.12;
+      const mods = this.buffs.getModifiers();
+      this.fireVolley({
+        valid: true,
+        angle,
+        speed: CONFIG.MAX_SPEED * mods.speedMult,
+        powerRatio: 1,
+        bowPos,
+        points: [],
+      });
     }
 
     getEffectiveAttack() {
@@ -2783,7 +3015,8 @@
         if (step % 3 === 0) {
           points.push({ x: sx, y: sy });
         }
-        if (sy > CONFIG.WORLD_H || sx > CONFIG.WORLD_W) break;
+        const worldRightEdge = this.endlessMode ? this.player.x + CONFIG.WORLD_W : CONFIG.WORLD_W;
+        if (sy > CONFIG.WORLD_H || sx > worldRightEdge) break;
       }
 
       this.aimPreview = {
@@ -2820,6 +3053,7 @@
             damage: baseDamage,
             mods,
             volleyId,
+            endlessMode: this.endlessMode,
           })
         );
       }
@@ -2846,6 +3080,8 @@
         this.elapsedTime += dt * 0.4;
       }
 
+      const cameraX = this.endlessMode && this.player ? Math.max(0, this.player.x - 310) : 0;
+      this.renderer.cameraX = cameraX;
       this.renderer.render(
         {
           player: this.player,
@@ -2859,6 +3095,8 @@
           floatingTexts: this.floatingTexts,
           shockwaves: this.shockwaves,
           shake: this.shake,
+          cameraX,
+          endlessMode: this.endlessMode,
           mods: this.buffs.getModifiers(),
           aimPreview: this.state === GAME_STATE.PLAYING ? this.aimPreview : null,
           dragInfo:
@@ -2873,7 +3111,6 @@
         },
         this.elapsedTime
       );
-
       requestAnimationFrame((ts) => this.loop(ts));
     }
 
@@ -2892,6 +3129,7 @@
       }
 
       this.player.update(dt);
+      if (this.endlessMode) this.updateEndlessPlayer(dt);
 
       // Update enemies
       const enemyCallbacks = {
@@ -2922,7 +3160,7 @@
         if (this.orbSpawnTimer <= 0 && this.supplyOrbs.length < 1) {
           const kinds = ["shield", "heal", "attack"];
           const pick = kinds[Math.floor(Math.random() * kinds.length)];
-          this.supplyOrbs.push(new SupplyOrb(pick));
+          this.supplyOrbs.push(new SupplyOrb(pick, this.endlessMode ? this.player.x : 640));
           this.orbSpawnTimer = randRange(9.5, 13.5);
         }
       }
@@ -2963,6 +3201,11 @@
       this.enemies = this.enemies.filter((e) => !(e.dead && e.deathTimer >= 0.45));
 
       this.updateHUD();
+
+      if (this.endlessMode) {
+        this.offerEndlessLevelUp();
+        return;
+      }
 
       // Check Wave Clear (only when ALL enemies are dead)
       const aliveCount = this.enemies.filter((e) => !e.dead).length;
@@ -3252,6 +3495,7 @@
         this.audio.playEnemyDeath();
         this.storage.recordKill();
         this.spawnParticles(enemy.x, enemy.y - 35, enemy.color, 18, 190);
+        if (this.endlessMode) this.addEndlessExperience(enemy);
 
         // Award Gold for Armory upgrades
         const goldGain = Math.round(12 + enemy.scoreValue * 0.08);
@@ -3311,6 +3555,7 @@
             color: enemy.accent,
             radius: enemy.type === "tank" ? 8 : 5,
             kind: enemy.type === "tank" ? "boulder" : "arrow",
+            endlessMode: this.endlessMode,
           })
         );
       }
@@ -3500,8 +3745,14 @@
           this.storage.recordBuff(def.id);
           this.audio.playBuffSelect();
           this.renderBuffStrip();
-          this.setupWave(this.wave + 1);
-          this.showScreen(GAME_STATE.PLAYING);
+          if (this.endlessMode) {
+            this.showScreen(GAME_STATE.PLAYING);
+            this.updateHUD();
+            this.offerEndlessLevelUp();
+          } else {
+            this.setupWave(this.wave + 1);
+            this.showScreen(GAME_STATE.PLAYING);
+          }
         });
         this.dom.buffCardsContainer.appendChild(card);
       });
@@ -3547,7 +3798,7 @@
     }
 
     updateHUD() {
-      this.dom.hudWave.textContent = this.wave;
+      this.dom.hudWave.textContent = this.endlessMode ? `LV ${this.endlessLevel}` : this.wave;
       this.dom.hudScore.textContent = this.score.totalScore.toLocaleString();
       this.dom.hudBest.textContent = Math.max(
         this.storage.data.highScore,

@@ -32,8 +32,14 @@
 | **Nhấn giữ & kéo ngược** (Chuột hoặc Cảm ứng) | Ngắm hướng bắn và điều chỉnh lực kéo cung |
 | **Thả tay** | Bắn mũi tên theo quỹ đạo parabol |
 | **Kéo sát về điểm xuất phát (`< 18px`)** | Hủy phát bắn không tốn mũi tên |
+| **Chế độ Sinh tồn: `W/A/D` hoặc `↑/←/→`** | Di chuyển sang trái/phải và nhảy |
+| **Chế độ Sinh tồn: `J`** | Bắn nhanh về phía quái gần nhất |
 | **`Esc` / `P`** hoặc nút **`⏸`** | Tạm dừng / Tiếp tục trận đấu |
 | Nút **`🔊 / 🔇`** | Bật / Tắt âm thanh Web Audio |
+
+## 🌄 Chế độ Sinh tồn địa hình vô tận
+
+Chọn **Sinh tồn địa hình vô tận** tại menu để chạy qua địa hình được tạo liên tục và camera bám theo nhân vật. Quái xuất hiện liên tục với HP tăng theo thời gian; mỗi chủng loại thưởng lượng EXP riêng. Khi đủ EXP, chọn một buff ngẫu nhiên từ hệ thống buff gốc để tiếp tục. Cơ chế bắn parabol, hiệu ứng nguyên tố, ngọc tiếp tế, giáp và nâng cấp nhân vật được dùng chung với chế độ chiến đấu theo Wave.
 
 ---
 
