@@ -773,6 +773,22 @@ body {
   text-transform: uppercase;
 }
 
+.buff-card-key {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  display: grid;
+  width: 26px;
+  height: 26px;
+  place-items: center;
+  border: 1px solid rgba(192, 132, 252, 0.55);
+  border-radius: 8px;
+  background: rgba(139, 92, 246, 0.2);
+  color: #e9d5ff;
+  font-size: 13px;
+  font-weight: 900;
+}
+
 /* ================= WAVE CLEAR BREAKDOWN ================= */
 .score-breakdown {
   background: rgba(15, 23, 42, 0.78);

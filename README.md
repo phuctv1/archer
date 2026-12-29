@@ -32,14 +32,16 @@
 | **Nhấn giữ & kéo ngược** (Chuột hoặc Cảm ứng) | Ngắm hướng bắn và điều chỉnh lực kéo cung |
 | **Thả tay** | Bắn mũi tên theo quỹ đạo parabol |
 | **Kéo sát về điểm xuất phát (`< 18px`)** | Hủy phát bắn không tốn mũi tên |
-| **Chế độ Sinh tồn: `W/A/D` hoặc `↑/←/→`** | Di chuyển sang trái/phải và nhảy |
-| **Chế độ Sinh tồn: `J`** | Bắn nhanh về phía quái gần nhất ở cả trái hoặc phải |
+| **Chế độ Sinh tồn: `A/D` hoặc `←/→`** | Di chuyển trái/phải; hướng đang quay quyết định hướng bắn bằng J |
+| **Chế độ Sinh tồn: `K` hoặc `↑`** | Nhảy tối đa hai lần trước khi chạm đất |
+| **Chế độ Sinh tồn: `J`** | Bắn theo hướng đang quay; kéo ngắm để chọn hướng bắn |
+| **Lên cấp: `1` / `2` / `3`** | Chọn buff tương ứng trên thẻ |
 | **`Esc` / `P`** hoặc nút **`⏸`** | Tạm dừng / Tiếp tục trận đấu |
 | Nút **`🔊 / 🔇`** | Bật / Tắt âm thanh Web Audio |
 
 ## 🌄 Chế độ Sinh tồn địa hình vô tận
 
-Chọn **Sinh tồn địa hình vô tận** tại menu để chạy qua địa hình được tạo liên tục và camera bám theo nhân vật. Dùng `A/D` hoặc `←/→` để di chuyển, `W/↑` để nhảy; có thể kéo ngắm bắn hai phía hoặc nhấn `J` để tự bắn vào quái gần nhất. Mỗi đợt xuất hiện 1–4 quái ở đầu game, số lượng tối đa của đợt tăng theo level; HP và giới hạn quái cùng tăng mỗi level. Mỗi chủng quái thưởng EXP khác nhau và EXP mỗi mạng tăng 20% theo mỗi level. Đạt level 2 sẽ tự nhận **Homing Arrow Lv.1** cùng lựa chọn buff ngẫu nhiên. Va chạm có vòng xung kích và tia lửa; cơ chế bắn parabol, hiệu ứng nguyên tố và ngọc tiếp tế dùng chung với chế độ gốc.
+Chọn **Sinh tồn địa hình vô tận** tại menu để chạy qua địa hình được tạo liên tục và camera bám theo nhân vật. Quái xuất hiện theo đợt 1–4 con ở level đầu; số lượng đợt, giới hạn quái đang sống và HP đều tăng theo level. Mỗi chủng quái có EXP riêng, EXP mỗi mạng tăng 20% theo mỗi level. Mỗi lần lên cấp, chọn buff bằng phím `1`, `2`, `3` hoặc nhấp thẻ. Aegis Shield cộng lá chắn theo cấp buff (`+55` mỗi cấp); mỗi level người chơi nhận lượng lá chắn theo cấp Aegis, lá chắn cộng dồn không giới hạn và hết sau 22 giây. Đạt level 2 sẽ tự nhận **Homing Arrow Lv.1** cùng lựa chọn buff. Va chạm có vòng xung kích và tia lửa; cơ chế bắn parabol, hiệu ứng nguyên tố và ngọc tiếp tế dùng chung với chế độ gốc.
 
 ---
 
@@ -84,7 +86,7 @@ Chọn **Sinh tồn địa hình vô tận** tại menu để chạy qua địa 
 - **Combo Fury**: Mỗi loạt bắn trúng liên tiếp tăng Attack (tối đa 5 tầng; bắn trượt toàn loạt sẽ reset).
 
 ### 🛡️ Nhóm Phòng thủ & Sinh tồn
-- **Aegis Shield**: Đầu mỗi wave tạo lá chắn tạm thời hấp thụ sát thương (`22s`).
+- **Aegis Shield**: Trong Sinh tồn, mỗi lần lên level nhận `+55` Shield cho mỗi cấp Aegis đã chọn; cộng dồn không giới hạn trong `22s`. Chế độ Wave cũng nhận `+55` Shield mỗi cấp Aegis khi bắt đầu wave.
 - **Bloodlust**: Hạ gục địch hồi `%` Max HP và tăng thêm `%` hồi máu khi qua wave.
 - **Iron Will**: Tăng `+15%` Max HP mỗi cấp và giảm sát thương nhận vào (tối đa `65%`).
 

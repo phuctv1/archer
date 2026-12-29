@@ -465,7 +465,7 @@
       icon: "🛡️",
       color: "#38bdf8",
       maxLevel: Infinity,
-      describe: (lv) => `Đầu mỗi wave tạo lá chắn tạm thời hấp thụ ${15 + lv * 20} sát thương (22s).`,
+      describe: (lv) => `Mỗi level nhận +${lv * 55} Shield tạm thời; lá chắn cộng dồn không giới hạn (22s).`,
     },
     {
       id: "lifesteal",
@@ -913,6 +913,7 @@
       this.velocityX = 0;
       this.velocityY = 0;
       this.grounded = true;
+      this.jumpCount = 0;
       this.facing = 1;
     }
 
@@ -933,7 +934,7 @@
     }
 
     grantShield(amount, duration = CONFIG.SHIELD_DURATION) {
-      this.shield = Math.min(this.maxHp, this.shield + amount);
+      this.shield += amount;
       this.shieldMax = Math.max(this.shieldMax, this.shield);
       this.shieldTimer = Math.max(this.shieldTimer, duration);
     }
@@ -2355,6 +2356,7 @@
       this.endlessXp = 0;
       this.endlessSpawnTimer = 1.4;
       this.keysDown = new Set();
+      this.pendingBuffOptions = null;
 
       this.player = null;
       this.platforms = [];
@@ -2489,20 +2491,30 @@
             this.resumeGame();
           }
         }
-        if (["w", "a", "d", "ArrowUp", "ArrowLeft", "ArrowRight", "j", "J"].includes(e.key)) {
+        if (this.state === GAME_STATE.BUFF_SELECT && ["1", "2", "3"].includes(e.key)) {
+          e.preventDefault();
+          this.chooseBuff(Number(e.key) - 1);
+          return;
+        }
+        if (["a", "d", "ArrowUp", "ArrowLeft", "ArrowRight", "j", "J", "k", "K", "1", "2", "3"].includes(e.key)) {
           e.preventDefault();
         }
+        if (this.endlessMode && this.player && ["a", "ArrowLeft"].includes(e.key)) this.player.facing = -1;
+        if (this.endlessMode && this.player && ["d", "ArrowRight"].includes(e.key)) this.player.facing = 1;
         this.keysDown.add(e.key.toLowerCase());
         if (this.endlessMode && (e.key.toLowerCase() === "j") && this.state === GAME_STATE.PLAYING) {
           this.fireAtNearestEnemy();
         }
         if (
           this.endlessMode &&
-          (e.key.toLowerCase() === "w" || e.key === "ArrowUp") &&
+          (e.key.toLowerCase() === "k" || e.key === "ArrowUp") &&
           this.state === GAME_STATE.PLAYING &&
-          this.player?.grounded
+          this.player &&
+          this.player.jumpCount < 2 &&
+          !e.repeat
         ) {
-          this.player.velocityY = -440;
+          this.player.velocityY = this.player.jumpCount === 0 ? -440 : -410;
+          this.player.jumpCount += 1;
           this.player.grounded = false;
         }
       });
@@ -2668,6 +2680,7 @@
       this.endlessXp = 0;
       this.endlessSpawnTimer = 1.4;
       this.keysDown.clear();
+      this.pendingBuffOptions = null;
       this.dom.endlessXp.classList.toggle("hidden", !endlessMode);
 
       if (endlessMode) {
@@ -2682,7 +2695,7 @@
         this.waveTimer = 0;
         this.waveTransitionLock = false;
         this.score.resetWave();
-        this.showWaveBanner("SINH TỒN VÔ TẬN", "W/A/D hoặc ←/↑/→ để di chuyển • J để bắn");
+        this.showWaveBanner("SINH TỒN VÔ TẬN", "A/D hoặc ←/→ di chuyển • K hoặc ↑ nhảy hai lần • J bắn theo hướng quay");
         this.updateEndlessXpHud();
       } else {
         this.setupWave(1);
@@ -2720,7 +2733,7 @@
       const mods = this.buffs.getModifiers();
       this.player.syncMaxHp(mods.ironWillLevel);
       if (mods.aegisLevel > 0) {
-        const shieldAmt = 15 + mods.aegisLevel * 20;
+        const shieldAmt = 55 * mods.aegisLevel;
         this.player.grantShield(shieldAmt, CONFIG.SHIELD_DURATION);
         this.spawnFloatingText(this.player.x, this.player.y - 94, `🛡️ +${shieldAmt} SHIELD`, "#38bdf8", 13);
       }
@@ -2746,6 +2759,7 @@
         this.player.y = groundY;
         this.player.velocityY = 0;
         this.player.grounded = true;
+        this.player.jumpCount = 0;
       } else if (this.player.grounded && groundY < oldY) {
         this.player.y = groundY;
         this.player.velocityY = 0;
@@ -2843,9 +2857,23 @@
       }
     }
 
+    grantLevelAegisShield() {
+      const aegisLevel = this.buffs.getLevel("aegis");
+      if (aegisLevel === 0) return;
+      const amount = aegisLevel * 55;
+      this.player.grantShield(amount, CONFIG.SHIELD_DURATION);
+      this.audio.playShieldUp();
+      this.spawnParticles(this.player.x, this.player.y - 36, "#38bdf8", 20, 180);
+      this.spawnFloatingText(this.player.x, this.player.y - 92, `🛡️ +${amount} SHIELD`, "#7dd3fc", 16);
+      this.updateHUD();
+    }
+
     fireAtNearestEnemy() {
       if (!this.player || this.player.cooldownTimer > 0 || this.state !== GAME_STATE.PLAYING) return;
-      const targets = this.enemies.filter((enemy) => !enemy.dead);
+      const direction = this.player.facing;
+      const targets = this.enemies.filter(
+        (enemy) => !enemy.dead && (enemy.x - this.player.x) * direction > 0
+      );
       const target = targets.sort((a, b) => Math.abs(a.x - this.player.x) - Math.abs(b.x - this.player.x))[0];
       const shoulder = { x: this.player.x + 4, y: this.player.y - 46 };
       const targetX = target ? target.x : this.player.x + this.player.facing * 600;
@@ -3770,11 +3798,12 @@
     }
 
     renderBuffSelection(options) {
+      this.pendingBuffOptions = options;
       this.dom.buffCardsContainer.innerHTML = "";
       this.dom.buffSubtitle.textContent =
         "Buff không giới hạn! Cộng dồn cấp độ và kết hợp đa hệ để đối phó quái vật ngày càng mạnh";
 
-      options.forEach((def) => {
+      options.forEach((def, index) => {
         const curLv = this.buffs.getLevel(def.id);
         const nextLv = curLv + 1;
         const card = document.createElement("button");
@@ -3782,6 +3811,7 @@
         card.className = "buff-card";
         card.style.setProperty("--card-accent", def.color);
         card.innerHTML = `
+          <span class="buff-card-key">${index + 1}</span>
           <span class="buff-cat-pill">${def.category}</span>
           <div class="buff-icon-circle">${def.icon}</div>
           <div class="buff-card-name">${def.name}</div>
@@ -3789,22 +3819,28 @@
           <div class="buff-card-desc">${def.describe(nextLv)}</div>
           <div class="buff-card-cta">Chọn nâng cấp →</div>
         `;
-        card.addEventListener("click", () => {
-          this.buffs.add(def.id);
-          this.storage.recordBuff(def.id);
-          this.audio.playBuffSelect();
-          this.renderBuffStrip();
-          if (this.endlessMode) {
-            this.showScreen(GAME_STATE.PLAYING);
-            this.updateHUD();
-            this.offerEndlessLevelUp();
-          } else {
-            this.setupWave(this.wave + 1);
-            this.showScreen(GAME_STATE.PLAYING);
-          }
-        });
+        card.addEventListener("click", () => this.chooseBuff(index));
         this.dom.buffCardsContainer.appendChild(card);
       });
+    }
+
+    chooseBuff(index) {
+      if (this.state !== GAME_STATE.BUFF_SELECT || !this.pendingBuffOptions) return;
+      const def = this.pendingBuffOptions[index];
+      if (!def || !this.buffs.add(def.id)) return;
+      this.pendingBuffOptions = null;
+      this.storage.recordBuff(def.id);
+      this.audio.playBuffSelect();
+      this.renderBuffStrip();
+      if (this.endlessMode) {
+        this.grantLevelAegisShield();
+        this.showScreen(GAME_STATE.PLAYING);
+        this.updateHUD();
+        this.offerEndlessLevelUp();
+      } else {
+        this.setupWave(this.wave + 1);
+        this.showScreen(GAME_STATE.PLAYING);
+      }
     }
 
     triggerGameOver() {
