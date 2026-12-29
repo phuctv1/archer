@@ -3832,12 +3832,13 @@
       this.pendingBuffOptions = options;
       this.dom.buffCardsContainer.innerHTML = "";
       this.dom.buffSubtitle.textContent =
-        "Máy tính: nhấn phím 1, 2 hoặc 3. Điện thoại: chạm vào thẻ buff để chọn.";
+        "Nhấp/chạm vào thẻ hoặc nhấn phím 1, 2, 3 để chọn buff.";
 
       options.forEach((def, index) => {
         const curLv = this.buffs.getLevel(def.id);
         const nextLv = curLv + 1;
-        const card = document.createElement("div");
+        const card = document.createElement("button");
+        card.type = "button";
         card.className = "buff-card";
         card.style.setProperty("--card-accent", def.color);
         card.innerHTML = `
@@ -3852,6 +3853,7 @@
         card.addEventListener("pointerup", (event) => {
           if (event.pointerType === "touch") this.chooseBuff(index);
         });
+        card.addEventListener("click", () => this.chooseBuff(index));
         this.dom.buffCardsContainer.appendChild(card);
       });
     }
