@@ -448,6 +448,16 @@
       describe: (lv) => `Giảm ${Math.round((1 - 1 / (1 + lv * 0.25)) * 100)}% thời gian kéo cung đạt lực tối đa.`,
     },
     {
+      id: "rapidfire",
+      name: "Rapid Fire",
+      category: "Sức mạnh",
+      catKey: "power",
+      icon: "⚡",
+      color: "#facc15",
+      maxLevel: Infinity,
+      describe: (lv) => `Tăng tốc độ bắn ${Math.round((Math.min(3.5, 1 + lv * 0.3) - 1) * 100)}%; giảm thời gian hồi giữa các loạt tên.`,
+    },
+    {
       id: "longrange",
       name: "Long Range",
       category: "Sức mạnh",
@@ -561,6 +571,7 @@
         critMult: 1.65 + lv("crit") * 0.25,
         speedMult: 1 + lv("longrange") * 0.14,
         drawRateMult: 1 + lv("quickdraw") * 0.25,
+        fireRateMult: Math.min(3.5, 1 + lv("rapidfire") * 0.3),
         homingTurnRate: lv("homing") > 0 ? Math.min(4.8, 1.15 + lv("homing") * 0.55) : 0,
         pierceCount: lv("piercing"),
         explosiveLevel: lv("explosive"),
@@ -2496,7 +2507,7 @@
           this.chooseBuff(Number(e.key) - 1);
           return;
         }
-        if (["a", "d", "ArrowUp", "ArrowLeft", "ArrowRight", "j", "J", "k", "K", "1", "2", "3"].includes(e.key)) {
+        if (["a", "d", "w", "ArrowUp", "ArrowLeft", "ArrowRight", "j", "J", "k", "K", "1", "2", "3"].includes(e.key)) {
           e.preventDefault();
         }
         if (this.endlessMode && this.player && ["a", "ArrowLeft"].includes(e.key)) this.player.facing = -1;
@@ -2507,7 +2518,7 @@
         }
         if (
           this.endlessMode &&
-          (e.key.toLowerCase() === "k" || e.key === "ArrowUp") &&
+          (e.key.toLowerCase() === "w" || e.key === "ArrowUp") &&
           this.state === GAME_STATE.PLAYING &&
           this.player &&
           this.player.jumpCount < 2 &&
@@ -2695,7 +2706,7 @@
         this.waveTimer = 0;
         this.waveTransitionLock = false;
         this.score.resetWave();
-        this.showWaveBanner("SINH TỒN VÔ TẬN", "A/D hoặc ←/→ di chuyển • K hoặc ↑ nhảy hai lần • J bắn theo hướng quay");
+        this.showWaveBanner("SINH TỒN VÔ TẬN", "A/D hoặc ←/→ di chuyển • W hoặc ↑ nhảy hai lần • Chuột trái để bắn");
         this.updateEndlessXpHud();
       } else {
         this.setupWave(1);
@@ -2994,6 +3005,7 @@
       this.pointer.currX = worldPt.x;
       this.pointer.currY = worldPt.y;
       this.pointer.holdTime = 0;
+      this.aimPreview = null;
       this.player.isDrawing = true;
       this.player.drawRatio = 0;
 
@@ -3022,8 +3034,26 @@
 
       if (this.state === GAME_STATE.PLAYING && this.aimPreview && this.aimPreview.valid && this.player.cooldownTimer <= 0) {
         this.fireVolley(this.aimPreview);
+      } else if (this.state === GAME_STATE.PLAYING && this.player.cooldownTimer <= 0) {
+        const worldPt = this.renderer.screenToWorld(e.clientX, e.clientY);
+        this.fireAtPoint(worldPt.x, worldPt.y);
       }
       this.cancelAim();
+    }
+
+    fireAtPoint(targetX, targetY) {
+      const shoulder = { x: this.player.x + 4, y: this.player.y - 46 };
+      const angle = Math.atan2(targetY - shoulder.y, targetX - shoulder.x);
+      this.player.aimAngle = angle;
+      const mods = this.buffs.getModifiers();
+      this.fireVolley({
+        valid: true,
+        angle,
+        speed: CONFIG.MAX_SPEED * mods.speedMult,
+        powerRatio: 1,
+        bowPos: this.player.getBowPos(),
+        points: [],
+      });
     }
 
     cancelAim() {
@@ -3132,7 +3162,8 @@
       }
 
       this.player.recoilTimer = 0.14;
-      this.player.cooldownTimer = CONFIG.SHOT_COOLDOWN / Math.max(1, mods.drawRateMult * 0.85);
+      this.player.cooldownTimer =
+        CONFIG.SHOT_COOLDOWN / Math.max(1, mods.drawRateMult * mods.fireRateMult * 0.85);
       this.spawnParticles(preview.bowPos.x, preview.bowPos.y, "#fde68a", 5, 85);
       this.score.registerShot(count);
       this.storage.recordArrow(count);

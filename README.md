@@ -13,7 +13,7 @@
 
 - **Vật lý Parabol chuẩn xác**: Vận tốc ban đầu phụ thuộc lực kéo (`380 – 1120 px/s`), chịu gia tốc trọng trường liên tục (`GRAVITY = 720 px/s²`), mũi tên xoay theo vector vận tốc thực tế và đường ngắm chấm đứt phản ánh chính xác quỹ đạo bay.
 - **Va chạm Swept-Segment chống xuyên**: Kiểm tra giao cắt đoạn thẳng (`prevPos → currPos`) với hình tròn đầu và hộp thân, đảm bảo không bị lọt khung hình ở tốc độ cao, hỗ trợ **Headshot (`×2.0` sát thương)** và **Bodyshot**.
-- **Hệ thống Buff không giới hạn (`17` Buff)**: Cho phép sở hữu đồng thời tất cả loại buff và cộng dồn cấp độ vô hạn sau mỗi wave, tạo ra các combo như *Triple Arrow + Fire Arrow + Homing Arrow + Piercing Arrow + Explosive Arrow*.
+- **Hệ thống Buff không giới hạn (`18` Buff)**: Cho phép sở hữu đồng thời tất cả loại buff và cộng dồn cấp độ vô hạn sau mỗi wave, tạo ra các combo như *Triple Arrow + Fire Arrow + Homing Arrow + Piercing Arrow + Explosive Arrow*.
 - **Lá chắn tạm thời, Hồi % Máu & Nâng cấp Attack**:
   - **Lá chắn tạm thời (`Shield`)**: Hấp thụ sát thương trước khi trừ vào HP trong `22s`, hiển thị vòm năng lượng xung quanh nhân vật và thanh phụ trên HUD.
   - **Hồi % Máu**: Tự động hồi `10%+` Max HP sau mỗi wave, hồi máu khi hạ gục địch với buff *Bloodlust*, hoặc mua hồi `25%` Max HP tại Trạm Nâng Cấp.
@@ -29,12 +29,12 @@
 
 | Thao tác | Chức năng |
 | --- | --- |
-| **Nhấn giữ & kéo ngược** (Chuột hoặc Cảm ứng) | Ngắm hướng bắn và điều chỉnh lực kéo cung |
-| **Thả tay** | Bắn mũi tên theo quỹ đạo parabol |
+| **Chuột trái: nhấn giữ & kéo ngược** (hoặc cảm ứng) | Ngắm hướng bắn và điều chỉnh lực kéo cung |
+| **Thả chuột/tay** | Bắn mũi tên theo quỹ đạo parabol |
 | **Kéo sát về điểm xuất phát (`< 18px`)** | Hủy phát bắn không tốn mũi tên |
-| **Chế độ Sinh tồn: `A/D` hoặc `←/→`** | Di chuyển trái/phải; hướng đang quay quyết định hướng bắn bằng J |
-| **Chế độ Sinh tồn: `K` hoặc `↑`** | Nhảy tối đa hai lần trước khi chạm đất |
-| **Chế độ Sinh tồn: `J`** | Bắn theo hướng đang quay; kéo ngắm để chọn hướng bắn |
+| **Chế độ Sinh tồn: `A/D` hoặc `←/→`** | Di chuyển trái/phải |
+| **Chế độ Sinh tồn: `W` hoặc `↑`** | Nhảy tối đa hai lần trước khi chạm đất |
+| **Chuột trái** | Nhấp để bắn về phía con trỏ, hoặc kéo ngược để ngắm và bắn |
 | **Lên cấp: `1` / `2` / `3`** | Chọn buff tương ứng trên thẻ |
 | **`Esc` / `P`** hoặc nút **`⏸`** | Tạm dừng / Tiếp tục trận đấu |
 | Nút **`🔊 / 🔇`** | Bật / Tắt âm thanh Web Audio |
@@ -61,7 +61,7 @@ Chọn **Sinh tồn địa hình vô tận** tại menu để chạy qua địa 
 
 ---
 
-## ✨ Danh sách `17` Buff
+## ✨ Danh sách `18` Buff
 
 ### 🔥 Nhóm Nguyên tố
 - **Fire Arrow**: Cộng sát thương lửa ban đầu và thiêu đốt DPS trong `3.2s`.
@@ -82,6 +82,7 @@ Chọn **Sinh tồn địa hình vô tận** tại menu để chạy qua địa 
 - **Critical Shot**: `+15%` tỷ lệ chí mạng (trần `95%`) và tăng hệ số chí mạng.
 - **Explosive Arrow**: Kích nổ gây sát thương diện rộng khi va chạm địch hoặc địa hình.
 - **Quick Draw**: Giảm thời gian kéo cung đạt lực tối đa và giảm hồi chiêu bắn.
+- **Rapid Fire**: Giảm thời gian hồi giữa các loạt bắn (tăng tốc độ tối đa đến `3.5×`).
 - **Long Range**: `+14%` vận tốc phóng ban đầu mỗi cấp, đường bay căng hơn.
 - **Combo Fury**: Mỗi loạt bắn trúng liên tiếp tăng Attack (tối đa 5 tầng; bắn trượt toàn loạt sẽ reset).
 
