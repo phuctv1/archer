@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Stickman Archer – Parabolic Battle</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-shell" class="game-shell">
+    <!-- TOP HUD -->
+    <header id="top-hud" class="hud-bar top-hud">
+      <div class="hud-group hud-left">
+        <div class="hud-pill wave-pill">
+          <span class="hud-label">WAVE</span>
+          <span id="hud-wave" class="hud-value">1</span>
+        </div>
+        <div class="hud-pill score-pill">
+          <span class="hud-label">SCORE</span>
+          <span id="hud-score" class="hud-value">0</span>
+        </div>
+        <div class="hud-pill high-pill">
+          <span class="hud-label">BEST</span>
+          <span id="hud-best" class="hud-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-center">
+        <div class="hp-widget">
+          <div class="hp-header">
+            <span class="hud-label">PLAYER HP <span id="hud-shield-badge" class="shield-badge hidden">🛡️ 0</span></span>
+            <span id="hud-hp-text" class="hp-numbers">100 / 100</span>
+          </div>
+          <div class="hp-track">
+            <div id="hud-hp-fill" class="hp-fill" style="width: 100%"></div>
+            <div id="hud-shield-fill" class="shield-fill" style="width: 0%"></div>
+          </div>
+        </div>
+        <div class="hud-pill atk-pill" title="Sức mạnh đòn bắn hiện tại">
+          <span class="hud-label">ATK</span>
+          <span id="hud-atk" class="hud-value">42</span>
+        </div>
+        <div class="hud-pill gold-pill" title="Vàng dùng nâng cấp sau mỗi Wave">
+          <span class="hud-label">🪙</span>
+          <span id="hud-gold" class="hud-value">0</span>
+        </div>
+      </div>
+
+      <div class="hud-group hud-right">
+        <div class="hud-pill enemy-pill">
+          <span class="hud-label">ENEMIES</span>
+          <span id="hud-enemies" class="hud-value">0</span>
+        </div>
+        <button id="btn-sound" class="icon-btn" type="button" title="Toggle Sound" aria-label="Toggle Sound">
+          <span id="sound-icon">🔊</span>
+        </button>
+        <button id="btn-pause" class="icon-btn" type="button" title="Pause (Esc / P)" aria-label="Pause Game">
+          ⏸
+        </button>
+      </div>
+    </header>
+
+    <!-- PLAYABLE BATTLE ARENA (75-85% height) -->
+    <main id="arena-container" class="arena-container">
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Subtle in-canvas toast banner (Wave start / combo notifications) -->
+      <div id="wave-banner" class="wave-banner hidden">
+        <div id="wave-banner-title" class="wave-banner-title">WAVE 1</div>
+        <div id="wave-banner-sub" class="wave-banner-sub">Defeat all enemies!</div>
+      </div>
+
+      <!-- 1. MAIN MENU SCREEN -->
+      <section id="screen-menu" class="overlay-screen active">
+        <div class="panel menu-panel">
+          <div class="badge-tag">2D PHYSICS ARCHERY</div>
+          <h1 class="game-title">STICKMAN ARCHER</h1>
+          <p class="game-subtitle">Parabolic Battle</p>
+
+          <div class="menu-best-bar">
+            <div class="mini-stat">
+              <span class="mini-label">High Score</span>
+              <span id="menu-high-score" class="mini-value">0</span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-label">Highest Wave</span>
+              <span id="menu-high-wave" class="mini-value">0</span>
+            </div>
+            <div class="mini-stat">
+              <span class="mini-label">Headshots</span>
+              <span id="menu-headshots" class="mini-value">0</span>
+            </div>
+          </div>
+
+          <div class="menu-actions">
+            <button id="btn-play" class="btn btn-primary btn-lg" type="button">
+              <span>🏹</span> Bắt đầu chiến đấu
+            </button>
+            <button id="btn-menu-stats" class="btn btn-secondary" type="button">
+              <span>📊</span> Thống kê &amp; Kỷ lục
+            </button>
+          </div>
+
+          <div class="howto-box">
+            <div class="howto-title">Hướng dẫn nhanh</div>
+            <ul>
+              <li><strong>Nhấn &amp; kéo ngược</strong> tại nhân vật (hoặc vùng bắn) để chỉnh góc và lực kéo cung.</li>
+              <li><strong>Thả tay</strong> để bắn theo quỹ đạo parabol; kéo về tâm để hủy phát bắn.</li>
+              <li>Nhắm vào <strong>đầu (Headshot)</strong> để nhân sát thương, bắn trúng <strong>Ngọc Tiếp Tế</strong> trên không để nhận 🛡️ Lá chắn, 💚 Hồi % HP hoặc ⚔️ Tăng Attack!</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. PAUSE MENU SCREEN -->
+      <section id="screen-pause" class="overlay-screen">
+        <div class="panel compact-panel">
+          <h2 class="panel-title">TẠM DỪNG</h2>
+          <p class="panel-sub">Trận đấu đang được giữ nguyên trạng thái</p>
+          <div class="menu-actions">
+            <button id="btn-resume" class="btn btn-primary" type="button">▶ Tiếp tục</button>
+            <button id="btn-restart-pause" class="btn btn-secondary" type="button">↻ Chơi lại từ Wave 1</button>
+            <button id="btn-pause-stats" class="btn btn-secondary" type="button">📊 Thống kê</button>
+            <button id="btn-pause-menu" class="btn btn-ghost" type="button">🏠 Về Menu chính</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. BUFF SELECTION SCREEN -->
+      <section id="screen-buff" class="overlay-screen">
+        <div class="panel buff-panel">
+          <div class="badge-tag accent">NÂNG CẤP SỨC MẠNH</div>
+          <h2 class="panel-title">CHỌN 1 BUFF</h2>
+          <p id="buff-subtitle" class="panel-sub">Kết hợp các buff nguyên tố, điều hướng và số lượng để tạo combo mạnh mẽ</p>
+          <div id="buff-cards-container" class="buff-cards-grid">
+            <!-- Dynamically populated 3 buff cards -->
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. WAVE CLEAR SCREEN -->
+      <section id="screen-wave-clear" class="overlay-screen">
+        <div class="panel wave-clear-panel">
+          <div class="badge-tag success">HOÀN THÀNH WAVE</div>
+          <h2 id="wc-title" class="panel-title">WAVE 1 CLEARED!</h2>
+
+          <div class="score-breakdown">
+            <div class="breakdown-row">
+              <span>Base Score (Kill + Hit + Headshot)</span>
+              <span id="wc-base" class="bd-val">+0</span>
+            </div>
+            <div class="breakdown-row">
+              <span>Arrow Efficiency (<span id="wc-arrows-count">0</span> tên)</span>
+              <span id="wc-eff" class="bd-mult">×1.00</span>
+            </div>
+            <div class="breakdown-row">
+              <span>Speed Bonus (<span id="wc-time">0.0s</span>)</span>
+              <span id="wc-speed" class="bd-mult">×1.00</span>
+            </div>
+            <div class="breakdown-row">
+              <span>Distance Multiplier</span>
+              <span id="wc-dist" class="bd-mult">×1.00</span>
+            </div>
+            <div class="breakdown-row">
+              <span>Combo &amp; Buff Bonus</span>
+              <span id="wc-combo-buff" class="bd-val">+0</span>
+            </div>
+            <div id="wc-highlights" class="wc-highlights"></div>
+            <div class="breakdown-total">
+              <span>TỔNG ĐIỂM WAVE</span>
+              <span id="wc-total" class="bd-total">+0</span>
+            </div>
+          </div>
+
+          <div class="wc-armory">
+            <div class="wc-armory-head">
+              <span class="wc-armory-title">TRẠM NÂNG CẤP NHANH</span>
+              <span class="wc-gold-display">🪙 <strong id="wc-gold">0</strong> Vàng</span>
+            </div>
+            <div class="wc-shop-grid">
+              <button id="btn-up-atk" class="shop-btn" type="button">
+                <span class="shop-icon">⚔️</span>
+                <span class="shop-name">Nâng cấp Attack</span>
+                <span id="shop-atk-sub" class="shop-sub">+12% ATK (Lv.0)</span>
+                <span id="shop-atk-cost" class="shop-cost">🪙 40</span>
+              </button>
+              <button id="btn-up-shield" class="shop-btn" type="button">
+                <span class="shop-icon">🛡️</span>
+                <span class="shop-name">Lá chắn tạm thời</span>
+                <span id="shop-shield-sub" class="shop-sub">+35 Shield (22s)</span>
+                <span id="shop-shield-cost" class="shop-cost">🪙 30</span>
+              </button>
+              <button id="btn-up-heal" class="shop-btn" type="button">
+                <span class="shop-icon">💚</span>
+                <span class="shop-name">Hồi 25% Máu</span>
+                <span id="shop-heal-sub" class="shop-sub">+25 HP</span>
+                <span id="shop-heal-cost" class="shop-cost">🪙 25</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="wc-footer">
+            <div class="heal-note" id="wc-heal-note">+10% HP hồi phục chuẩn bị cho Wave tiếp theo</div>
+            <button id="btn-next-wave" class="btn btn-primary" type="button">Wave tiếp theo →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 5. GAME OVER SCREEN -->
+      <section id="screen-gameover" class="overlay-screen">
+        <div class="panel gameover-panel">
+          <div id="go-record-badge" class="badge-tag gold hidden">🏆 KỶ LỤC MỚI!</div>
+          <h2 class="panel-title danger-text">GAME OVER</h2>
+          <p class="panel-sub">Bạn đã ngã xuống tại <strong id="go-wave">Wave 1</strong></p>
+
+          <div class="summary-grid">
+            <div class="summary-card">
+              <span class="summary-label">Tổng điểm</span>
+              <span id="go-score" class="summary-value">0</span>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label">Kẻ địch hạ gục</span>
+              <span id="go-kills" class="summary-value">0</span>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label">Độ chính xác</span>
+              <span id="go-accuracy" class="summary-value">0%</span>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label">Headshots</span>
+              <span id="go-headshots" class="summary-value">0</span>
+            </div>
+          </div>
+
+          <div class="menu-actions row-actions">
+            <button id="btn-retry" class="btn btn-primary" type="button">↻ Chơi lại</button>
+            <button id="btn-go-stats" class="btn btn-secondary" type="button">📊 Thống kê</button>
+            <button id="btn-go-menu" class="btn btn-ghost" type="button">🏠 Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 6. STATISTICS / SCORE SUMMARY SCREEN -->
+      <section id="screen-stats" class="overlay-screen">
+        <div class="panel stats-panel">
+          <div class="badge-tag">HỒ SƠ XẠ THỦ</div>
+          <h2 class="panel-title">THỐNG KÊ TỔNG HỢP</h2>
+
+          <div class="summary-grid stats-grid">
+            <div class="summary-card">
+              <span class="summary-label">High Score</span>
+              <span id="stat-high-score" class="summary-value accent-text">0</span>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label">Highest Wave</span>
+              <span id="stat-high-wave" class="summary-value">0</span>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label">Tổng tiêu diệt</span>
+              <span id="stat-kills" class="summary-value">0</span>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label">Tổng mũi tên bắn</span>
+              <span id="stat-arrows" class="summary-value">0</span>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label">Tổng Headshots</span>
+              <span id="stat-headshots" class="summary-value">0</span>
+            </div>
+            <div class="summary-card">
+              <span class="summary-label">Tỷ lệ trúng đích</span>
+              <span id="stat-accuracy" class="summary-value">0%</span>
+            </div>
+          </div>
+
+          <div class="buff-stats-section">
+            <div class="buff-stats-title">Lịch sử sử dụng Buff</div>
+            <div id="stat-buff-list" class="stat-buff-list">
+              <!-- Populated dynamically -->
+            </div>
+          </div>
+
+          <div class="stats-footer">
+            <div id="reset-confirm-box" class="reset-confirm hidden">
+              <span>Xóa toàn bộ dữ liệu?</span>
+              <button id="btn-reset-yes" class="btn btn-danger btn-sm" type="button">Xác nhận xóa</button>
+              <button id="btn-reset-no" class="btn btn-ghost btn-sm" type="button">Hủy</button>
+            </div>
+            <button id="btn-reset-stats" class="btn btn-danger-outline" type="button">🗑 Reset Statistics</button>
+            <button id="btn-stats-back" class="btn btn-primary" type="button">← Quay lại</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- BOTTOM HUD -->
+    <footer id="bottom-hud" class="hud-bar bottom-hud">
+      <div class="bottom-left">
+        <span class="hud-label">ACTIVE BUFFS <span id="hud-buff-count">(0)</span></span>
+        <div id="hud-buffs" class="buff-strip">
+          <span class="buff-empty">Chưa có buff — hoàn thành wave để mở khóa</span>
+        </div>
+      </div>
+
+      <div class="bottom-right">
+        <div class="hud-pill compact">
+          <span class="hud-label">ARROWS</span>
+          <span id="hud-arrows" class="hud-value">0</span>
+        </div>
+        <div class="hud-pill compact">
+          <span class="hud-label">TIME</span>
+          <span id="hud-timer" class="hud-value">0.0s</span>
+        </div>
+        <div class="controls-hint">
+          Kéo ngược để ngắm &bull; Thả để bắn &bull; <strong>Esc / P</strong> Tạm dừng
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
