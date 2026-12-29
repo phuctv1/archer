@@ -913,6 +913,7 @@
       this.velocityX = 0;
       this.velocityY = 0;
       this.grounded = true;
+      this.facing = 1;
     }
 
     getBowPos() {
@@ -2277,10 +2278,21 @@
     drawParticle(ctx, pt) {
       ctx.save();
       ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
-      ctx.fillStyle = pt.color;
-      ctx.beginPath();
-      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
-      ctx.fill();
+      if (pt.streak) {
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = pt.color;
+        ctx.lineWidth = pt.size;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.moveTo(pt.x - pt.vx * 0.035, pt.y - pt.vy * 0.035);
+        ctx.lineTo(pt.x, pt.y);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
     }
 
@@ -2723,50 +2735,67 @@
       const moveLeft = this.keysDown.has("a") || this.keysDown.has("arrowleft");
       const moveRight = this.keysDown.has("d") || this.keysDown.has("arrowright");
       this.player.velocityX = (Number(moveRight) - Number(moveLeft)) * 235;
+      if (moveLeft !== moveRight) this.player.facing = moveLeft ? -1 : 1;
       this.player.x = Math.max(20, this.player.x + this.player.velocityX * dt);
 
       const oldY = this.player.y;
       this.player.velocityY += CONFIG.GRAVITY * dt;
       this.player.y += this.player.velocityY * dt;
       const groundY = this.terrainManager.surfaceAt(this.player.x);
-      if (this.player.y >= groundY && (oldY <= groundY || this.player.grounded)) {
+      if (this.player.y >= groundY && this.player.velocityY >= 0) {
         this.player.y = groundY;
         this.player.velocityY = 0;
         this.player.grounded = true;
+      } else if (this.player.grounded && groundY < oldY) {
+        this.player.y = groundY;
+        this.player.velocityY = 0;
       } else {
         this.player.grounded = false;
       }
 
-      this.player.aimAngle = 0;
-      this.terrainManager.ensureThrough(this.player.x + 2300);
+      if (!this.pointer.active) this.player.aimAngle = this.player.facing < 0 ? Math.PI : 0;
+      this.terrainManager.ensureThrough(this.player.x + 2600);
       this.terrainManager.discardBehind(this.player.x);
       this.platforms = this.terrainManager.segments.map(({ platform }) => platform);
 
-      this.wave = 1 + Math.floor(this.waveTimer / 40);
+      this.wave = this.endlessLevel;
       this.endlessSpawnTimer -= dt;
       const aliveCount = this.enemies.filter((enemy) => !enemy.dead).length;
-      if (this.endlessSpawnTimer <= 0 && aliveCount < 7) {
-        this.spawnEndlessEnemy();
-        this.endlessSpawnTimer = Math.max(1.7, 3.8 - this.wave * 0.08) + randRange(0, 0.8);
+      const aliveLimit = 8 + this.wave * 3;
+      if (this.endlessSpawnTimer <= 0 && aliveCount < aliveLimit) {
+        this.spawnEndlessEnemies();
+        this.endlessSpawnTimer = Math.max(0.7, 3.8 - this.wave * 0.1) + randRange(0, 0.8);
       }
       this.enemies = this.enemies.filter((enemy) => enemy.x > this.player.x - 1450);
     }
 
-    spawnEndlessEnemy() {
-      const segment = this.terrainManager.segmentAhead(this.player.x + 460);
-      if (!segment) return;
-      const typeKey = this.waveManager.pickEnemyType(this.wave, 0);
-      const waveScale = (1 + (this.wave - 1) * 0.18) * Math.pow(1.09, Math.max(0, this.wave - 1));
-      const enemy = new Enemy(
-        this.waveManager.nextEnemyId++,
-        ENEMY_TYPES[typeKey],
-        segment.platform,
-        waveScale,
-        this.wave
-      );
-      enemy.x = clamp(this.player.x + randRange(480, 720), segment.platform.x + 24, segment.platform.x + segment.platform.w - 24);
-      enemy.patrolDir = -1;
-      this.enemies.push(enemy);
+    spawnEndlessEnemies() {
+      const maxBatch = Math.min(20, 4 + Math.floor((this.wave - 1) / 2));
+      const batchSize = randInt(1, maxBatch);
+      this.terrainManager.ensureThrough(this.player.x + 800 + batchSize * CONFIG.TERRAIN_SEGMENT_WIDTH);
+      this.platforms = this.terrainManager.segments.map(({ platform }) => platform);
+      for (let i = 0; i < batchSize; i++) {
+        const spawnX = this.player.x + 540 + i * CONFIG.TERRAIN_SEGMENT_WIDTH;
+        const segment = this.terrainManager.segmentAhead(spawnX);
+        if (!segment) continue;
+
+        const typeKey = this.waveManager.pickEnemyType(this.wave, i);
+        const waveScale = (1 + (this.wave - 1) * 0.18) * Math.pow(1.09, Math.max(0, this.wave - 1));
+        const enemy = new Enemy(
+          this.waveManager.nextEnemyId++,
+          ENEMY_TYPES[typeKey],
+          segment.platform,
+          waveScale,
+          this.wave
+        );
+        enemy.x = clamp(
+          spawnX + randRange(-36, 36),
+          segment.platform.x + 28,
+          segment.platform.x + segment.platform.w - 28
+        );
+        enemy.patrolDir = -1;
+        this.enemies.push(enemy);
+      }
     }
 
     getXpToNextLevel() {
@@ -2775,7 +2804,7 @@
 
     addEndlessExperience(enemy) {
       const xpByType = { normal: 12, fast: 16, armored: 22, tank: 30, elite: 45 };
-      const earned = xpByType[enemy.type] || 12;
+      const earned = Math.round((xpByType[enemy.type] || 12) * (1 + (this.endlessLevel - 1) * 0.2));
       this.endlessXp += earned;
       this.spawnFloatingText(enemy.x, enemy.y - 36, `+${earned} XP`, "#c084fc", 13);
       this.updateEndlessXpHud();
@@ -2797,22 +2826,37 @@
       this.endlessLevel += 1;
       this.audio.playBuffSelect();
       this.updateEndlessXpHud();
+      if (this.endlessLevel === 2 && this.buffs.getLevel("homing") === 0) {
+        this.buffs.add("homing");
+        this.storage.recordBuff("homing");
+        this.renderBuffStrip();
+        this.spawnParticles(this.player.x, this.player.y - 42, "#c084fc", 24, 210);
+        this.spawnFloatingText(this.player.x, this.player.y - 96, "HOMING ARROW Lv.1", "#c084fc", 16);
+      }
       const options = this.buffs.getEligibleOptions(3);
       if (options.length > 0) {
         this.renderBuffSelection(options);
-        this.dom.buffSubtitle.textContent = `Lên cấp ${this.endlessLevel}! Chọn 1 buff ngẫu nhiên để tiếp tục sinh tồn.`;
+        this.dom.buffSubtitle.textContent = this.endlessLevel === 2
+          ? "Homing Arrow Lv.1 đã được cấp miễn phí! Chọn thêm 1 buff ngẫu nhiên."
+          : `Lên cấp ${this.endlessLevel}! Chọn 1 buff ngẫu nhiên để tiếp tục sinh tồn.`;
         this.showScreen(GAME_STATE.BUFF_SELECT);
       }
     }
 
     fireAtNearestEnemy() {
       if (!this.player || this.player.cooldownTimer > 0 || this.state !== GAME_STATE.PLAYING) return;
-      const targets = this.enemies.filter((enemy) => !enemy.dead && enemy.x > this.player.x);
-      const target = targets.sort((a, b) => a.x - b.x)[0];
+      const targets = this.enemies.filter((enemy) => !enemy.dead);
+      const target = targets.sort((a, b) => Math.abs(a.x - this.player.x) - Math.abs(b.x - this.player.x))[0];
+      const shoulder = { x: this.player.x + 4, y: this.player.y - 46 };
+      const targetX = target ? target.x : this.player.x + this.player.facing * 600;
+      const targetY = target ? target.y - 42 * target.scale : shoulder.y - 70;
+      const angle = clamp(
+        Math.atan2(targetY - shoulder.y, targetX - shoulder.x),
+        -Math.PI + 0.12,
+        Math.PI - 0.12
+      );
+      this.player.aimAngle = angle;
       const bowPos = this.player.getBowPos();
-      const angle = target
-        ? clamp(Math.atan2(target.y - 42 * target.scale - bowPos.y, target.x - bowPos.x), -0.75, 0.35)
-        : -0.12;
       const mods = this.buffs.getModifiers();
       this.fireVolley({
         valid: true,
@@ -2988,8 +3032,9 @@
       const powerRatio = clamp(Math.min(distRatio, Math.max(distRatio * 0.72, timeCharge)), 0.08, 1);
 
       let angle = Math.atan2(dy, dx);
-      // Prevent firing backwards off the left edge while allowing steep lob arcs
-      angle = clamp(angle, -1.48, 1.32);
+      angle = this.endlessMode
+        ? clamp(angle, -Math.PI + 0.12, Math.PI - 0.12)
+        : clamp(angle, -1.48, 1.32);
 
       this.player.aimAngle = angle;
       this.player.drawRatio = powerRatio;
@@ -3060,6 +3105,7 @@
 
       this.player.recoilTimer = 0.14;
       this.player.cooldownTimer = CONFIG.SHOT_COOLDOWN / Math.max(1, mods.drawRateMult * 0.85);
+      this.spawnParticles(preview.bowPos.x, preview.bowPos.y, "#fde68a", 5, 85);
       this.score.registerShot(count);
       this.storage.recordArrow(count);
       this.audio.playBowRelease(preview.powerRatio);
@@ -3338,7 +3384,7 @@
         arrow.x = hitX;
         arrow.y = hitY;
         arrow.stuck = true;
-        this.spawnParticles(hitX, hitY, "#94a3b8", 6, 95);
+        this.spawnImpactEffect(hitX, hitY, "#cbd5e1");
         if (arrow.mods.explosiveLevel > 0) {
           this.triggerExplosion(hitX, hitY, arrow.mods.explosiveLevel, arrow.volleyId);
           arrow.remove = true;
@@ -3412,6 +3458,7 @@
         isHeadshot ? 18 : 10,
         isHeadshot ? 210 : 140
       );
+      this.spawnImpactEffect(hitX, hitY, isHeadshot ? "#fbbf24" : isCrit ? "#fb7185" : "#f8fafc", isHeadshot || isCrit);
       if (isHeadshot || isCrit) {
         this.shake = Math.max(this.shake, isHeadshot ? 6.5 : 4.5);
       }
@@ -3494,6 +3541,7 @@
         enemy.headshotDeath = Boolean(opts.isHeadshot);
         this.audio.playEnemyDeath();
         this.storage.recordKill();
+        this.spawnImpactEffect(enemy.x, enemy.y - 35, enemy.color, true);
         this.spawnParticles(enemy.x, enemy.y - 35, enemy.color, 18, 190);
         if (this.endlessMode) this.addEndlessExperience(enemy);
 
@@ -3628,6 +3676,7 @@
 
         if (hitResult.hpDamage > 0) {
           this.audio.playPlayerHurt();
+          this.spawnImpactEffect(this.player.x, this.player.y - 36, "#fb7185", true);
           this.spawnParticles(this.player.x, this.player.y - 36, "#fb7185", 14, 160);
           this.spawnFloatingText(this.player.x, this.player.y - 72, `-${hitResult.hpDamage}`, "#fb7185", 17);
         }
@@ -3854,6 +3903,28 @@
           color,
           life,
           maxLife: life,
+        });
+      }
+    }
+
+    spawnImpactEffect(x, y, color, heavy = false) {
+      const maxAge = heavy ? 0.3 : 0.2;
+      this.shockwaves.push({ x, y, radius: heavy ? 64 : 34, age: 0, maxAge, color });
+      this.spawnParticles(x, y, color, heavy ? 14 : 7, heavy ? 240 : 165);
+      for (let i = 0; i < (heavy ? 12 : 6); i++) {
+        const angle = (Math.PI * 2 * i) / (heavy ? 12 : 6) + randRange(-0.2, 0.2);
+        const speed = randRange(150, heavy ? 380 : 260);
+        const life = randRange(0.16, 0.3);
+        this.particles.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          size: randRange(1.6, 3.2),
+          color,
+          life,
+          maxLife: life,
+          streak: true,
         });
       }
     }

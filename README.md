@@ -33,13 +33,13 @@
 | **Thả tay** | Bắn mũi tên theo quỹ đạo parabol |
 | **Kéo sát về điểm xuất phát (`< 18px`)** | Hủy phát bắn không tốn mũi tên |
 | **Chế độ Sinh tồn: `W/A/D` hoặc `↑/←/→`** | Di chuyển sang trái/phải và nhảy |
-| **Chế độ Sinh tồn: `J`** | Bắn nhanh về phía quái gần nhất |
+| **Chế độ Sinh tồn: `J`** | Bắn nhanh về phía quái gần nhất ở cả trái hoặc phải |
 | **`Esc` / `P`** hoặc nút **`⏸`** | Tạm dừng / Tiếp tục trận đấu |
 | Nút **`🔊 / 🔇`** | Bật / Tắt âm thanh Web Audio |
 
 ## 🌄 Chế độ Sinh tồn địa hình vô tận
 
-Chọn **Sinh tồn địa hình vô tận** tại menu để chạy qua địa hình được tạo liên tục và camera bám theo nhân vật. Quái xuất hiện liên tục với HP tăng theo thời gian; mỗi chủng loại thưởng lượng EXP riêng. Khi đủ EXP, chọn một buff ngẫu nhiên từ hệ thống buff gốc để tiếp tục. Cơ chế bắn parabol, hiệu ứng nguyên tố, ngọc tiếp tế, giáp và nâng cấp nhân vật được dùng chung với chế độ chiến đấu theo Wave.
+Chọn **Sinh tồn địa hình vô tận** tại menu để chạy qua địa hình được tạo liên tục và camera bám theo nhân vật. Dùng `A/D` hoặc `←/→` để di chuyển, `W/↑` để nhảy; có thể kéo ngắm bắn hai phía hoặc nhấn `J` để tự bắn vào quái gần nhất. Mỗi đợt xuất hiện 1–4 quái ở đầu game, số lượng tối đa của đợt tăng theo level; HP và giới hạn quái cùng tăng mỗi level. Mỗi chủng quái thưởng EXP khác nhau và EXP mỗi mạng tăng 20% theo mỗi level. Đạt level 2 sẽ tự nhận **Homing Arrow Lv.1** cùng lựa chọn buff ngẫu nhiên. Va chạm có vòng xung kích và tia lửa; cơ chế bắn parabol, hiệu ứng nguyên tố và ngọc tiếp tế dùng chung với chế độ gốc.
 
 ---
 
