@@ -3832,13 +3832,12 @@
       this.pendingBuffOptions = options;
       this.dom.buffCardsContainer.innerHTML = "";
       this.dom.buffSubtitle.textContent =
-        "Buff không giới hạn! Cộng dồn cấp độ và kết hợp đa hệ để đối phó quái vật ngày càng mạnh";
+        "Nhấn phím 1, 2 hoặc 3 để chọn buff. Cấp độ buff cộng dồn không giới hạn.";
 
       options.forEach((def, index) => {
         const curLv = this.buffs.getLevel(def.id);
         const nextLv = curLv + 1;
-        const card = document.createElement("button");
-        card.type = "button";
+        const card = document.createElement("div");
         card.className = "buff-card";
         card.style.setProperty("--card-accent", def.color);
         card.innerHTML = `
@@ -3850,7 +3849,6 @@
           <div class="buff-card-desc">${def.describe(nextLv)}</div>
           <div class="buff-card-cta">Chọn nâng cấp →</div>
         `;
-        card.addEventListener("click", () => this.chooseBuff(index));
         this.dom.buffCardsContainer.appendChild(card);
       });
     }
