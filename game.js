@@ -156,7 +156,7 @@
         }
       }
       if (this.ctx && this.ctx.state === "suspended") {
-        this.ctx.resume().catch(() => {});
+        this.ctx.resume().catch(() => { });
       }
     }
 
@@ -1499,9 +1499,9 @@
       this.bossHpMult = getBossHpMultiplier(typeDef, waveNumber);
       this.scoreValue = Math.round(
         typeDef.scoreValue *
-          (1 + (waveNumber - 1) * 0.08) *
-          (this.isApexBoss ? 3 : 1) *
-          (1 + this.enemyBuffs.length * 0.15)
+        (1 + (waveNumber - 1) * 0.08) *
+        (this.isApexBoss ? 3 : 1) *
+        (1 + this.enemyBuffs.length * 0.15)
       );
 
       this.maxHp = Math.round(
@@ -1520,9 +1520,9 @@
         hasteMult;
       this.damage = Math.round(
         typeDef.damage *
-          (1 + Math.min(0.6, (waveNumber - 1) * 0.05)) *
-          (this.isApexBoss ? 1.25 : 1) *
-          berserkMult
+        (1 + Math.min(0.6, (waveNumber - 1) * 0.05)) *
+        (this.isApexBoss ? 1.25 : 1) *
+        berserkMult
       );
 
       this.x = platform.x + platform.w * 0.5;
@@ -1534,7 +1534,7 @@
       this.maxAttackCd = Math.max(
         0.9,
         (typeDef.attackCd - Math.min(0.7, waveNumber * 0.04)) /
-          ((this.buffSet.has("berserk") ? 1.22 : 1) * (this.buffSet.has("swift_strike") ? 1.32 : 1))
+        ((this.buffSet.has("berserk") ? 1.22 : 1) * (this.buffSet.has("swift_strike") ? 1.32 : 1))
       );
       this.aimCharge = 0; // 0..1 telegraph before shooting / striking
       this.isCharging = false;
@@ -1549,12 +1549,12 @@
       this.eliteShield = this.isApexBoss
         ? 5
         : this.bossRole === "boss"
-        ? 3
-        : this.bossRole === "miniboss"
-        ? 2
-        : typeDef.key === "elite"
-        ? 1
-        : 0;
+          ? 3
+          : this.bossRole === "miniboss"
+            ? 2
+            : typeDef.key === "elite"
+              ? 1
+              : 0;
       this.attackCount = 0;
       this.enraged = false;
       if (this.isApexBoss) {
@@ -1765,10 +1765,10 @@
             this.dodgeCd = this.buffSet.has("haste")
               ? 2.8
               : hasShadow
-              ? 3.4
-              : this.type === "elite"
-              ? 4.2
-              : 5.5;
+                ? 3.4
+                : this.type === "elite"
+                  ? 4.2
+                  : 5.5;
             this.dodgeFlash = 0.28;
             callbacks.onDodge(this);
             break;
@@ -1825,7 +1825,7 @@
       // Attack cycle with clear telegraph (accelerated by Blood Frenzy buff)
       const frenzyMult =
         this.buffSet.has("blood_frenzy") &&
-        (this.hp <= this.maxHp * 0.5 || (player && player.hp <= player.maxHp * 0.5))
+          (this.hp <= this.maxHp * 0.5 || (player && player.hp <= player.maxHp * 0.5))
           ? 1.3
           : 1;
       if (!this.isCharging) {
@@ -2396,8 +2396,8 @@
       ctx.strokeStyle = boss.isApexBoss
         ? "rgba(250, 204, 21, 0.72)"
         : isGrand
-        ? "rgba(239, 68, 68, 0.55)"
-        : "rgba(244, 63, 94, 0.45)";
+          ? "rgba(239, 68, 68, 0.55)"
+          : "rgba(244, 63, 94, 0.45)";
       ctx.lineWidth = boss.isApexBoss ? 2 : 1.5;
       ctx.stroke();
 
@@ -2734,10 +2734,10 @@
           mods.fireLevel > 0
             ? "#fb923c"
             : mods.iceLevel > 0
-            ? "#38bdf8"
-            : mods.poisonLevel > 0
-            ? "#4ade80"
-            : "#fde68a";
+              ? "#38bdf8"
+              : mods.poisonLevel > 0
+                ? "#4ade80"
+                : "#fde68a";
         ctx.strokeStyle = arrowColor;
         ctx.lineWidth = 2.2;
         const nCount = Math.min(3, mods.arrowCount);
@@ -2869,10 +2869,10 @@
           enemy.bossRole === "boss"
             ? "rgba(239, 68, 68, 0.55)"
             : enemy.bossRole === "miniboss"
-            ? enemy.isMelee
-              ? "rgba(249, 115, 22, 0.55)"
-              : "rgba(236, 72, 153, 0.52)"
-            : "rgba(168, 85, 247, 0.45)";
+              ? enemy.isMelee
+                ? "rgba(249, 115, 22, 0.55)"
+                : "rgba(236, 72, 153, 0.52)"
+              : "rgba(168, 85, 247, 0.45)";
         ctx.strokeStyle = enemy.eliteShield > 0 ? "rgba(250, 204, 21, 0.78)" : baseAura;
         ctx.lineWidth = enemy.eliteShield > 0 ? 3.2 : 2.2;
         ctx.beginPath();
@@ -2884,10 +2884,10 @@
         enemy.hurtTimer > 0
           ? "#ffffff"
           : enemy.frozenTimer > 0
-          ? "#bae6fd"
-          : enemy.chill
-          ? "#7dd3fc"
-          : enemy.color;
+            ? "#bae6fd"
+            : enemy.chill
+              ? "#7dd3fc"
+              : enemy.color;
 
       const walkSwing =
         !enemy.dead && enemy.patrolWait <= 0 && enemy.frozenTimer <= 0
@@ -3953,8 +3953,8 @@
         boss.isApexBoss
           ? `🔥 LEVEL ${level} — APEX GRAND BOSS (5 SKILL)`
           : isBigBoss
-          ? `⚠️ LEVEL ${level} — BOSS LỚN (HP ×${boss.bossHpMult})`
-          : `⚔️ LEVEL ${level} — BOSS BÉ (HP ×${boss.bossHpMult})`,
+            ? `⚠️ LEVEL ${level} — BOSS LỚN (HP ×${boss.bossHpMult})`
+            : `⚔️ LEVEL ${level} — BOSS BÉ (HP ×${boss.bossHpMult})`,
         `${boss.label} (HP ×${boss.bossHpMult} = ${boss.maxHp.toLocaleString()})`
       );
     }
@@ -4614,11 +4614,11 @@
           dragInfo:
             this.state === GAME_STATE.PLAYING && this.pointer.active && !this.pointer.isMouse
               ? {
-                  startX: this.pointer.startX,
-                  startY: this.pointer.startY,
-                  currX: this.pointer.currX,
-                  currY: this.pointer.currY,
-                }
+                startX: this.pointer.startX,
+                startY: this.pointer.startY,
+                currX: this.pointer.currX,
+                currY: this.pointer.currY,
+              }
               : null,
         },
         this.elapsedTime
@@ -5557,10 +5557,10 @@
         enemy.bossRole === "boss"
           ? 3
           : enemy.bossRole === "miniboss"
-          ? 2
-          : enemy.type === "elite" && enemy.attackCount % 2 === 0
-          ? 2
-          : 1;
+            ? 2
+            : enemy.type === "elite" && enemy.attackCount % 2 === 0
+              ? 2
+              : 1;
       const swiftBonus = enemy.buffSet && enemy.buffSet.has("swift_strike") && enemy.attackCount % 2 === 1 ? 1 : 0;
       const bolts = baseBolts + swiftBonus;
       for (let b = 0; b < bolts; b++) {
@@ -5577,8 +5577,8 @@
           kind: isSplitOrb
             ? "split_orb"
             : enemy.bossRole === "boss" || enemy.type === "tank"
-            ? "boulder"
-            : "arrow",
+              ? "boulder"
+              : "arrow",
           splitTime: isSplitOrb ? Math.max(0.28, flightTime * 0.45) : 0,
         });
       }
