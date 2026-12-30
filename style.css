@@ -720,6 +720,17 @@ body {
   transform: translateY(-2px) scale(0.98);
 }
 
+.buff-cards-grid.keyboard-only .buff-card {
+  cursor: default;
+}
+
+.buff-cards-grid.keyboard-only .buff-card:hover,
+.buff-cards-grid.keyboard-only .buff-card:active {
+  transform: none;
+  border-color: rgba(148, 163, 184, 0.28);
+  box-shadow: none;
+}
+
 .buff-cat-pill {
   font-size: 10px;
   font-weight: 800;

@@ -12,14 +12,19 @@
     MAX_PULL: 150,
     MIN_SPEED: 380,
     MAX_SPEED: 1120,
-    BASE_ARROW_DAMAGE: 42,
+    BASE_ARROW_DAMAGE: 56,
     HEADSHOT_MULT: 2.0,
-    PLAYER_MAX_HP: 100,
+    PLAYER_MAX_HP: 180,
+    STARTING_SHIELD: 45,
+    STARTING_GOLD: 60,
+    BASE_CRIT_CHANCE: 0.15,
+    BASE_CRIT_MULT: 2.0,
     MAX_ACTIVE_BUFFS: Infinity,
-    SHIELD_DURATION: 22,
-    ATTACK_SURGE_DURATION: 11,
-    BASE_DRAW_CHARGE_TIME: 0.55,
-    SHOT_COOLDOWN: 0.24,
+    SHIELD_DURATION: 24,
+    ATTACK_SURGE_DURATION: 12,
+    BASE_DRAW_CHARGE_TIME: 0.52,
+    SHOT_COOLDOWN: 0.21,
+    MAX_ENEMIES_PER_SPAWN: 30,
     TERRAIN_SEGMENT_WIDTH: 180,
     STORAGE_KEY: "stickman_archer_parabolic_stats_v1",
   };
@@ -317,7 +322,7 @@
   }
 
   /* =========================================================================
-   * 4. BUFF SYSTEM (13 BUFFS, STACKING, SYNERGIES)
+   * 4. BUFF SYSTEM (18 BUFFS, UNLIMITED STACKING, %ATK & %HP SCALING)
    * ========================================================================= */
   const BUFF_CATALOG = [
     {
@@ -328,7 +333,8 @@
       icon: "🔥",
       color: "#fb923c",
       maxLevel: Infinity,
-      describe: (lv) => `Gây +${10 + lv * 6} sát thương lửa và thiêu đốt ${8 + lv * 5} DPS trong 3.2s.`,
+      describe: (lv) =>
+        `Nổ lửa +${30 + lv * 20}% ATK và thiêu đốt ${25 + lv * 15}% ATK + ${(1.2 + lv * 0.6).toFixed(1)}% Max HP địch/s (3.5s).`,
     },
     {
       id: "ice",
@@ -339,12 +345,9 @@
       color: "#38bdf8",
       maxLevel: Infinity,
       describe: (lv) => {
-        const slowPct = Math.min(84, 30 + lv * 9);
-        const freezePct = Math.min(65, 20 + lv * 8);
-        return (
-          `Gây +${8 + lv * 4} sát thương băng, làm chậm ${slowPct}%` +
-          (lv >= 3 ? ` & ${freezePct}% đóng băng.` : ".")
-        );
+        const slowPct = Math.min(85, 35 + lv * 10);
+        const freezePct = Math.min(75, 22 + lv * 10);
+        return `Băng giá +${24 + lv * 14}% ATK, chậm ${slowPct}%, ${freezePct}% đóng băng & khiến địch nhận +${15 + lv * 10}% sát thương.`;
       },
     },
     {
@@ -355,7 +358,8 @@
       icon: "☠️",
       color: "#4ade80",
       maxLevel: Infinity,
-      describe: (lv) => `Nhiễm độc cộng dồn gây ${7 + lv * 5} DPS trong 4s, xuyên qua giáp địch.`,
+      describe: (lv) =>
+        `Độc cộng dồn (tối đa 8 tầng) gây ${20 + lv * 12}% ATK + ${(0.8 + lv * 0.45).toFixed(1)}% Max HP/s (4.5s), xuyên giáp & khiên.`,
     },
     {
       id: "homing",
@@ -365,7 +369,8 @@
       icon: "🎯",
       color: "#c084fc",
       maxLevel: Infinity,
-      describe: (lv) => `Mũi tên tự uốn quỹ đạo nhẹ về mục tiêu gần nhất (tốc độ xoay cấp ${lv}).`,
+      describe: (lv) =>
+        `Tự uốn quỹ đạo truy đuổi mạnh (cấp ${lv}) và tăng +${lv * 15}% sát thương chuẩn xác.`,
     },
     {
       id: "piercing",
@@ -375,7 +380,8 @@
       icon: "⚡",
       color: "#22d3ee",
       maxLevel: Infinity,
-      describe: (lv) => `Xuyên qua tối đa ${lv} kẻ địch thêm (giữ 75% sát thương mỗi lần xuyên).`,
+      describe: (lv) =>
+        `Xuyên qua tối đa ${lv * 2} địch, xuyên giáp và tăng +12% sát thương sau mỗi mục tiêu xuyên qua.`,
     },
     {
       id: "double",
@@ -405,7 +411,7 @@
       icon: "✨",
       color: "#fde047",
       maxLevel: Infinity,
-      describe: (lv) => `Tăng thêm +${lv} mũi tên mỗi phát bắn (cộng dồn vô hạn với Double/Triple).`,
+      describe: (lv) => `Tăng thêm +${lv * 2} mũi tên mỗi phát bắn (cộng dồn vô hạn với Double/Triple).`,
     },
     {
       id: "power",
@@ -415,7 +421,8 @@
       icon: "💥",
       color: "#f87171",
       maxLevel: Infinity,
-      describe: (lv) => `Tăng +${lv * 20}% sát thương cơ bản của mọi mũi tên.`,
+      describe: (lv) =>
+        `Nhân sát thương cơ bản ×${Math.pow(1.38, lv).toFixed(2)} (+38% cộng dồn mỗi cấp).`,
     },
     {
       id: "crit",
@@ -425,7 +432,8 @@
       icon: "🗡️",
       color: "#fb7185",
       maxLevel: Infinity,
-      describe: (lv) => `Tăng +${Math.min(90, lv * 15)}% tỷ lệ chí mạng và tăng hệ số sát thương chí mạng.`,
+      describe: (lv) =>
+        `+${lv * 20}% tỷ lệ chí mạng (vượt 100% thành Siêu Chí Mạng), hệ số Crit ×${(1.85 + lv * 0.45).toFixed(2)}.`,
     },
     {
       id: "explosive",
@@ -435,7 +443,8 @@
       icon: "💣",
       color: "#f97316",
       maxLevel: Infinity,
-      describe: (lv) => `Tạo vụ nổ diện rộng (${Math.min(220, 65 + lv * 16)}px) gây ${24 + lv * 12} sát thương lan.`,
+      describe: (lv) =>
+        `Vụ nổ rộng (${Math.min(260, 75 + lv * 22)}px) gây ${70 + lv * 25}% sát thương mũi tên (nổ lan cả chí mạng).`,
     },
     {
       id: "quickdraw",
@@ -445,7 +454,8 @@
       icon: "⏱️",
       color: "#60a5fa",
       maxLevel: Infinity,
-      describe: (lv) => `Giảm ${Math.round((1 - 1 / (1 + lv * 0.25)) * 100)}% thời gian kéo cung đạt lực tối đa.`,
+      describe: (lv) =>
+        `Giảm ${Math.round((1 - 1 / (1 + lv * 0.35)) * 100)}% thời gian kéo cung và tăng tốc độ ra tên.`,
     },
     {
       id: "rapidfire",
@@ -455,7 +465,8 @@
       icon: "⚡",
       color: "#facc15",
       maxLevel: Infinity,
-      describe: (lv) => `Tăng tốc độ bắn ${Math.round((Math.min(3.5, 1 + lv * 0.3) - 1) * 100)}%; giảm thời gian hồi giữa các loạt tên.`,
+      describe: (lv) =>
+        `Tăng tốc độ bắn +${Math.round((Math.min(5.0, 1 + lv * 0.4) - 1) * 100)}% và +${lv * 10}% Attack.`,
     },
     {
       id: "longrange",
@@ -465,7 +476,8 @@
       icon: "🚀",
       color: "#34d399",
       maxLevel: Infinity,
-      describe: (lv) => `Tăng +${lv * 14}% vận tốc ban đầu, giúp đường bay căng và xa hơn.`,
+      describe: (lv) =>
+        `+${lv * 18}% vận tốc tên và thưởng tới +${18 + lv * 12}% sát thương bắn xa (Sniper).`,
     },
     {
       id: "aegis",
@@ -475,7 +487,8 @@
       icon: "🛡️",
       color: "#38bdf8",
       maxLevel: Infinity,
-      describe: (lv) => `Mỗi level nhận +${lv * 55} Shield tạm thời; lá chắn cộng dồn không giới hạn (22s).`,
+      describe: (lv) =>
+        `Nhận +${lv * 55} Shield tạm thời (22s); khi còn khiên tăng +${15 + lv * 10}% Attack.`,
     },
     {
       id: "lifesteal",
@@ -485,7 +498,8 @@
       icon: "🩸",
       color: "#10b981",
       maxLevel: Infinity,
-      describe: (lv) => `Hạ gục địch hồi ${Math.min(45, 1 + lv * 3)}% HP tối đa và tăng +${lv * 5}% hồi máu qua wave.`,
+      describe: (lv) =>
+        `Hạ địch hồi ${Math.min(50, 3 + lv * 3)}% HP tối đa & tăng +${20 + lv * 12}% sát thương kết liễu địch dưới 45% HP.`,
     },
     {
       id: "ironwill",
@@ -495,7 +509,8 @@
       icon: "🪨",
       color: "#94a3b8",
       maxLevel: Infinity,
-      describe: (lv) => `Tăng +${lv * 15}% HP tối đa và giảm ${Math.min(65, lv * 10)}% sát thương nhận vào.`,
+      describe: (lv) =>
+        `Tăng +${lv * 20}% HP tối đa và giảm ${Math.min(75, lv * 12)}% sát thương nhận vào.`,
     },
     {
       id: "combofury",
@@ -505,7 +520,228 @@
       icon: "⚔️",
       color: "#fb7185",
       maxLevel: Infinity,
-      describe: (lv) => `Mỗi phát bắn trúng liên tiếp tăng +${7 + lv * 3}% Attack (tối đa 5 tầng).`,
+      describe: (lv) =>
+        `Mỗi phát trúng tăng +${12 + lv * 6}% Attack (tối đa 8 tầng; bắn hụt chỉ mất 2 tầng).`,
+    },
+    {
+      id: "chainlightning",
+      name: "Chain Lightning",
+      category: "Nguyên tố",
+      catKey: "elemental",
+      icon: "🌩️",
+      color: "#60a5fa",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Phóng tia sét lan tới ${1 + lv} kẻ địch lân cận, gây ${35 + lv * 15}% sát thương xuyên giáp.`,
+    },
+    {
+      id: "ricochet",
+      name: "Ricochet Arrow",
+      category: "Điều hướng",
+      catKey: "navigation",
+      icon: "🔄",
+      color: "#2dd4bf",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Mũi tên nảy lại khi chạm đất/vật cản tối đa ${lv} lần và giữ nguyên quỹ đạo truy sát.`,
+    },
+    {
+      id: "berserker",
+      name: "Berserker",
+      category: "Tấn công",
+      catKey: "power",
+      icon: "💢",
+      color: "#f43f5e",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Máu càng thấp sát thương càng cao (tối đa +${40 + lv * 25}% Attack) & hút ${4 + lv * 2}% HP khi đánh dưới 40% máu.`,
+    },
+    {
+      id: "guardian",
+      name: "Guardian Aura",
+      category: "Phòng thủ",
+      catKey: "defense",
+      icon: "💠",
+      color: "#38bdf8",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Tự hồi +${3 + lv * 3} Shield mỗi 3s (tối đa ${45 + lv * 30}) & giảm hồi chiêu bắn +${lv * 8}%.`,
+    },
+    {
+      id: "headhunter",
+      name: "Headhunter",
+      category: "Tấn công",
+      catKey: "power",
+      icon: "💀",
+      color: "#fbbf24",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Headshot mạnh thêm +${lv * 35}% sát thương; kết liễu bằng Headshot hồi +${lv * 15} Shield.`,
+    },
+    {
+      id: "phantomarrows",
+      name: "Phantom Barrage",
+      category: "Số lượng",
+      catKey: "quantity",
+      icon: "👻",
+      color: "#c084fc",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `${Math.min(85, 20 + lv * 12)}% tỷ lệ triệu hồi thêm ${1 + Math.floor(lv / 3)} mũi tên Bóng Ma phóng cầu vồng.`,
+    },
+    {
+      id: "windwalker",
+      name: "Wind Walker",
+      category: "Sinh tồn",
+      catKey: "defense",
+      icon: "🦅",
+      color: "#2dd4bf",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Tăng +${lv * 18}% tốc chạy, thêm +${1 + Math.floor((lv - 1) / 2)} lần nhảy không trung & ${Math.min(40, 8 + lv * 5)}% né đòn.`,
+    },
+    {
+      id: "meteorstorm",
+      name: "Starfall",
+      category: "Nguyên tố",
+      catKey: "elemental",
+      icon: "☄️",
+      color: "#f97316",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `${Math.min(85, 30 + lv * 10)}% gọi Sao Băng giáng xuống đầu mục tiêu, nổ ${65 + lv * 25}% Attack diện rộng.`,
+    },
+    {
+      id: "armorbreak",
+      name: "Sunder Arrow",
+      category: "Điều hướng",
+      catKey: "navigation",
+      icon: "🔨",
+      color: "#f59e0b",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Phá -15% Giáp mỗi phát & gây +${45 + lv * 25}% sát thương lên địch mang Giáp hoặc Khiên.`,
+    },
+    {
+      id: "execute",
+      name: "Reaper's Mark",
+      category: "Tấn công",
+      catKey: "power",
+      icon: "🗡️",
+      color: "#ef4444",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Gây thêm tới +${20 + lv * 12}% sát thương theo máu mất & kết liễu quái thường dưới ${Math.min(28, 12 + lv * 3)}% HP.`,
+    },
+    {
+      id: "thorns",
+      name: "Giáp Gai",
+      category: "Phòng thủ",
+      catKey: "defense",
+      icon: "🌵",
+      color: "#a3e635",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `[Độc quyền Người Chơi] Giảm ${Math.min(45, lv * 8)}% sát thương nhận vào & phản ${80 + lv * 40}% ATK sát thương chuẩn về kẻ tấn công.`,
+    },
+    {
+      id: "shockwave",
+      name: "Sóng Xung Kích",
+      category: "Điều hướng",
+      catKey: "navigation",
+      icon: "💥",
+      color: "#fb923c",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Đòn bắn tạo xung kích bán kính 145px gây ${45 + lv * 20}% ATK xuyên giáp, đẩy lùi & ngắt gồng đòn địch.`,
+    },
+    {
+      id: "venomnova",
+      name: "Bộc Phát Độc Lửa",
+      category: "Nguyên tố",
+      catKey: "elemental",
+      icon: "☣️",
+      color: "#4ade80",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Hạ địch đang dính Cháy/Băng/Độc kích nổ lan trạng thái trong 260px kèm ${120 + lv * 45}% ATK.`,
+    },
+    {
+      id: "overclock",
+      name: "Quá Tải Cung Nỏ",
+      category: "Tấn công",
+      catKey: "power",
+      icon: "⚡",
+      color: "#facc15",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Mỗi phát thứ 5 thành Siêu Phát Bắn: +${80 + lv * 35}% sát thương, chắc chắn Chí Mạng & thêm +2 mũi tên.`,
+    },
+    {
+      id: "titanheart",
+      name: "Trái Tim Khổng Lồ",
+      category: "Sinh tồn",
+      catKey: "defense",
+      icon: "❤️‍🔥",
+      color: "#f43f5e",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Tăng thẳng +${lv * 50} Max HP gốc, +${lv * 15}% Attack cơ bản & tự hồi ${2 + lv}% Max HP mỗi 5 giây.`,
+    },
+    {
+      id: "sniperstance",
+      name: "Xạ Thủ Kiên Định",
+      category: "Tấn công",
+      catKey: "power",
+      icon: "🎯",
+      color: "#38bdf8",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Tăng tới +${35 + lv * 18}% sát thương theo cự ly bắn & cộng thêm +${lv * 10}% Tỷ lệ Chí Mạng.`,
+    },
+    {
+      id: "holyward",
+      name: "Thánh Khiên Hộ Mệnh",
+      category: "Phòng thủ",
+      catKey: "defense",
+      icon: "🕊️",
+      color: "#fde047",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Chặn 1 đòn chí tử (giữ 30% HP + tạo ${lv * 100} Shield, hồi 35s) & tăng +${lv * 12}% lượng mọi Shield nhận được.`,
+    },
+    {
+      id: "goldrush",
+      name: "Thợ Săn Kho Báu",
+      category: "Sinh tồn",
+      catKey: "defense",
+      icon: "🪙",
+      color: "#fbbf24",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Tăng +${lv * 35}% Vàng & EXP khi hạ địch; mỗi 200 Vàng đang giữ cộng thêm +${lv * 4}% Attack.`,
+    },
+    {
+      id: "frostnova",
+      name: "Vụ Nổ Băng Vĩnh Cửu",
+      category: "Nguyên tố",
+      catKey: "elemental",
+      icon: "🧊",
+      color: "#7dd3fc",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Mỗi 4 phát trúng (hoặc khi vỡ Shield) nổ vòng băng 280px gây ${75 + lv * 30}% ATK & đóng băng quái thường.`,
+    },
+    {
+      id: "multicrit",
+      name: "Liên Hoàn Chí Mạng",
+      category: "Tấn công",
+      catKey: "power",
+      icon: "💠",
+      color: "#c084fc",
+      maxLevel: Infinity,
+      describe: (lv) =>
+        `Đòn Chí Mạng phóng thêm 1 mũi tên cộng hưởng (${60 + lv * 20}% ATK) nhắm mục tiêu gần & +${lv * 12}% Crit DMG.`,
     },
   ];
 
@@ -543,8 +779,19 @@
       return true;
     }
 
-    getEligibleOptions(count = 3) {
-      const pool = BUFF_CATALOG.filter((b) => this.getLevel(b.id) < b.maxLevel);
+    remove(id) {
+      if (this.levels[id]) {
+        delete this.levels[id];
+        return true;
+      }
+      return false;
+    }
+
+    getEligibleOptions(count = 3, excludeIds = []) {
+      const excluded = new Set(excludeIds);
+      const pool = BUFF_CATALOG.filter(
+        (b) => !excluded.has(b.id) && this.getLevel(b.id) < b.maxLevel
+      );
       // Shuffle Fisher-Yates
       for (let i = pool.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
@@ -556,24 +803,30 @@
     getModifiers() {
       const lv = (id) => this.getLevel(id);
       const arrowCount = clamp(
-        1 + (lv("double") > 0 ? 1 : 0) + (lv("triple") > 0 ? 2 : 0) + lv("multishot"),
+        1 + (lv("double") > 0 ? 1 : 0) + (lv("triple") > 0 ? 2 : 0) + lv("multishot") * 2,
         1,
-        11
+        15
       );
       const categoriesUsed = new Set(
         this.getOwnedList().map((item) => item.def.catKey)
       ).size;
 
+      const rawCritChance = CONFIG.BASE_CRIT_CHANCE + lv("crit") * 0.2 + lv("sniperstance") * 0.1;
+      const overCritBonus = Math.max(0, rawCritChance - 1.0) * 1.8;
+
       return {
         arrowCount,
-        damageMult: 1 + lv("power") * 0.2,
-        critChance: clamp(0.05 + lv("crit") * 0.15, 0.05, 0.95),
-        critMult: 1.65 + lv("crit") * 0.25,
-        speedMult: 1 + lv("longrange") * 0.14,
-        drawRateMult: 1 + lv("quickdraw") * 0.25,
-        fireRateMult: Math.min(3.5, 1 + lv("rapidfire") * 0.3),
-        homingTurnRate: lv("homing") > 0 ? Math.min(4.8, 1.15 + lv("homing") * 0.55) : 0,
-        pierceCount: lv("piercing"),
+        damageMult: Math.pow(1.38, lv("power")) * (1 + lv("rapidfire") * 0.1),
+        critChance: clamp(rawCritChance, CONFIG.BASE_CRIT_CHANCE, 1.0),
+        critMult: CONFIG.BASE_CRIT_MULT + lv("crit") * 0.45 + lv("multicrit") * 0.12 + overCritBonus,
+        overCrit: rawCritChance > 1.0,
+        speedMult: 1 + lv("longrange") * 0.18,
+        longRangeLevel: lv("longrange"),
+        drawRateMult: 1 + lv("quickdraw") * 0.35,
+        fireRateMult: Math.min(5.0, 1 + lv("rapidfire") * 0.4),
+        homingTurnRate: lv("homing") > 0 ? Math.min(6.5, 1.75 + lv("homing") * 0.85) : 0,
+        homingLevel: lv("homing"),
+        pierceCount: lv("piercing") * 2,
         explosiveLevel: lv("explosive"),
         fireLevel: lv("fire"),
         iceLevel: lv("ice"),
@@ -582,6 +835,26 @@
         lifestealLevel: lv("lifesteal"),
         ironWillLevel: lv("ironwill"),
         comboFuryLevel: lv("combofury"),
+        chainLightningLevel: lv("chainlightning"),
+        ricochetLevel: lv("ricochet"),
+        berserkerLevel: lv("berserker"),
+        guardianLevel: lv("guardian"),
+        headhunterLevel: lv("headhunter"),
+        phantomLevel: lv("phantomarrows"),
+        windWalkerLevel: lv("windwalker"),
+        starfallLevel: lv("meteorstorm"),
+        sunderLevel: lv("armorbreak"),
+        reaperLevel: lv("execute"),
+        thornsLevel: lv("thorns"),
+        shockwaveLevel: lv("shockwave"),
+        venomNovaLevel: lv("venomnova"),
+        overclockLevel: lv("overclock"),
+        titanHeartLevel: lv("titanheart"),
+        sniperStanceLevel: lv("sniperstance"),
+        holyWardLevel: lv("holyward"),
+        goldRushLevel: lv("goldrush"),
+        frostNovaLevel: lv("frostnova"),
+        multiCritLevel: lv("multicrit"),
         synergyCategories: categoriesUsed,
       };
     }
@@ -898,6 +1171,119 @@
       scoreValue: 340,
       canDodge: true,
     },
+    miniboss: {
+      key: "miniboss",
+      label: "Phantom Mini Boss",
+      hp: 950,
+      speed: 62,
+      scale: 1.55,
+      color: "#ec4899",
+      accent: "#fbcfe8",
+      armor: 0.3,
+      attackCd: 2.1,
+      damage: 22,
+      scoreValue: 850,
+      canDodge: true,
+      isMelee: false,
+      bossRole: "miniboss",
+    },
+    melee_miniboss: {
+      key: "melee_miniboss",
+      label: "Juggernaut Mini Boss",
+      hp: 1180,
+      speed: 96,
+      scale: 1.65,
+      color: "#f97316",
+      accent: "#fed7aa",
+      armor: 0.35,
+      attackCd: 1.85,
+      damage: 25,
+      scoreValue: 920,
+      canDodge: false,
+      isMelee: true,
+      bossRole: "miniboss",
+    },
+    boss: {
+      key: "boss",
+      label: "Celestial Grand Boss",
+      hp: 2400,
+      speed: 48,
+      scale: 1.95,
+      color: "#ef4444",
+      accent: "#fde047",
+      armor: 0.36,
+      attackCd: 1.9,
+      damage: 28,
+      scoreValue: 1800,
+      canDodge: true,
+      isMelee: false,
+      bossRole: "boss",
+    },
+    melee_boss: {
+      key: "melee_boss",
+      label: "Titan Slayer Boss",
+      hp: 2900,
+      speed: 78,
+      scale: 2.08,
+      color: "#dc2626",
+      accent: "#fde047",
+      armor: 0.4,
+      attackCd: 1.75,
+      damage: 32,
+      scoreValue: 2100,
+      canDodge: true,
+      isMelee: true,
+      bossRole: "boss",
+    },
+    slayer: {
+      key: "slayer",
+      label: "Blade Stalker",
+      hp: 95,
+      speed: 128,
+      scale: 1.04,
+      color: "#f97316",
+      accent: "#fed7aa",
+      armor: 0.1,
+      attackCd: 1.8,
+      damage: 14,
+      scoreValue: 155,
+      canDodge: true,
+      isMelee: true,
+      bossRole: null,
+    },
+  };
+
+  const ENEMY_BUFF_DEFS = {
+    berserk: { id: "berserk", icon: "🔥", name: "Cuồng Bạo", color: "#fb7185" },
+    frost_aura: { id: "frost_aura", icon: "❄️", name: "Băng Giá", color: "#38bdf8" },
+    shadow_cloak: { id: "shadow_cloak", icon: "🌑", name: "Ảo Ảnh", color: "#a78bfa" },
+    overcharge: { id: "overcharge", icon: "⚡", name: "Quá Tải", color: "#facc15" },
+    regen: { id: "regen", icon: "💚", name: "Tái Sinh", color: "#34d399" },
+    haste: { id: "haste", icon: "💨", name: "Thần Tốc", color: "#38bdf8" },
+    fortified: { id: "fortified", icon: "🛡️", name: "Thiết Giáp", color: "#cbd5e1" },
+    vampiric: { id: "vampiric", icon: "🩸", name: "Hút Máu", color: "#f43f5e" },
+    swift_strike: { id: "swift_strike", icon: "⚔️", name: "Liên Kích", color: "#fb923c" },
+    barrier_pulse: { id: "barrier_pulse", icon: "🔮", name: "Kết Giới", color: "#fde047" },
+    heavy_impact: { id: "heavy_impact", icon: "🔨", name: "Chấn Động", color: "#f59e0b" },
+    iron_body: { id: "iron_body", icon: "🪨", name: "Mình Đồng", color: "#94a3b8" },
+    flame_weapon: { id: "flame_weapon", icon: "☄️", name: "Vũ Khí Lửa", color: "#f97316" },
+    wind_step: { id: "wind_step", icon: "🌪️", name: "Lướt Gió", color: "#2dd4bf" },
+    giant_growth: { id: "giant_growth", icon: "🗿", name: "Khổng Lồ", color: "#f87171" },
+    arcane_ward: { id: "arcane_ward", icon: "✨", name: "Kháng Phép", color: "#e879f9" },
+    blood_frenzy: { id: "blood_frenzy", icon: "💀", name: "Khát Máu", color: "#ef4444" },
+    gravity_shot: { id: "gravity_shot", icon: "🌌", name: "Trọng Lực", color: "#818cf8" },
+  };
+
+  const BOSS_SKILL_META = {
+    blink: { icon: "⚡", label: "Shadow Blink", color: "#f472b6" },
+    leap_slam: { icon: "💥", label: "Nhảy Bổ Địa Chấn", color: "#fb923c" },
+    whirlwind_slash: { icon: "🌪️", label: "Xoáy Kiếm 3 Tia", color: "#fb7185" },
+    meteor: { icon: "☄️", label: "Mưa Thiên Thạch", color: "#f97316" },
+    shockwave_barrage: { icon: "🔥", label: "Bão Đạn Hủy Diệt", color: "#ef4444" },
+    crescent_storm: { icon: "⚔️", label: "Bão Kiếm Khí", color: "#facc15" },
+    gravity_vortex: { icon: "🌀", label: "Xoáy Trọng Lực", color: "#c084fc" },
+    void_barrier: { icon: "🛡️", label: "Giáp Hư Không", color: "#fde047" },
+    doom_summon: { icon: "💀", label: "Triệu Hồi & Phân Tách", color: "#fb7185" },
   };
 
   class Player {
@@ -926,11 +1312,18 @@
       this.grounded = true;
       this.jumpCount = 0;
       this.facing = 1;
+      this.vortexTimer = 0;
+      this.vortexDir = 1;
+      this.chillTimer = 0;
+      this.burnTimer = 0;
+      this.burnTickAcc = 0;
+      this.holyWardCd = 0;
+      this.titanRegenAcc = 0;
     }
 
     getBowPos() {
       const shoulderY = this.y - 46;
-      const shoulderX = this.x + 4;
+      const shoulderX = this.x;
       return {
         x: shoulderX + Math.cos(this.aimAngle) * 16,
         y: shoulderY + Math.sin(this.aimAngle) * 16,
@@ -944,10 +1337,12 @@
       };
     }
 
-    grantShield(amount, duration = CONFIG.SHIELD_DURATION) {
-      this.shield += amount;
+    grantShield(amount, duration = CONFIG.SHIELD_DURATION, holyWardLevel = 0) {
+      const scaled = holyWardLevel > 0 ? Math.round(amount * (1 + holyWardLevel * 0.12)) : amount;
+      this.shield += scaled;
       this.shieldMax = Math.max(this.shieldMax, this.shield);
       this.shieldTimer = Math.max(this.shieldTimer, duration);
+      return scaled;
     }
 
     healPercent(pct) {
@@ -957,8 +1352,9 @@
       return this.hp - before;
     }
 
-    syncMaxHp(ironWillLevel) {
-      const targetMax = Math.round(CONFIG.PLAYER_MAX_HP * (1 + ironWillLevel * 0.15));
+    syncMaxHp(ironWillLevel, titanHeartLevel = 0) {
+      const basePool = CONFIG.PLAYER_MAX_HP + titanHeartLevel * 50;
+      const targetMax = Math.round(basePool * (1 + ironWillLevel * 0.2));
       if (targetMax > this.maxHp) {
         const diff = targetMax - this.maxHp;
         this.maxHp = targetMax;
@@ -973,6 +1369,9 @@
       if (this.victoryTimer > 0) this.victoryTimer = Math.max(0, this.victoryTimer - dt);
       if (this.cooldownTimer > 0) this.cooldownTimer = Math.max(0, this.cooldownTimer - dt);
       if (this.attackSurgeTimer > 0) this.attackSurgeTimer = Math.max(0, this.attackSurgeTimer - dt);
+      if (this.vortexTimer > 0) this.vortexTimer = Math.max(0, this.vortexTimer - dt);
+      if (this.chillTimer > 0) this.chillTimer = Math.max(0, this.chillTimer - dt);
+      if (this.holyWardCd > 0) this.holyWardCd = Math.max(0, this.holyWardCd - dt);
 
       if (this.shield > 0 && this.shieldTimer > 0) {
         this.shieldTimer = Math.max(0, this.shieldTimer - dt);
@@ -983,8 +1382,8 @@
       }
     }
 
-    takeDamage(amount, ironWillLevel = 0) {
-      const dr = Math.min(0.65, ironWillLevel * 0.1);
+    takeDamage(amount, ironWillLevel = 0, thornsLevel = 0) {
+      const dr = Math.min(0.8, ironWillLevel * 0.12 + Math.min(0.45, thornsLevel * 0.08));
       let remaining = Math.max(1, Math.round(amount * (1 - dr)));
       let shieldAbsorbed = 0;
       let shieldBroke = false;
@@ -1049,45 +1448,146 @@
     }
   }
 
+  function getBossHpMultiplier(typeDefOrKey, waveNumber) {
+    const key = typeof typeDefOrKey === "string" ? typeDefOrKey : typeDefOrKey.key;
+    const role = typeof typeDefOrKey === "string" ? null : typeDefOrKey.bossRole;
+    if (role !== "miniboss" && role !== "boss" && key !== "miniboss" && key !== "boss" && key !== "melee_miniboss" && key !== "melee_boss") {
+      return 1;
+    }
+    const tier = Math.max(1, Math.floor(waveNumber / 5));
+    // Wave 5: x4, Wave 10: x12, Wave 15: x36, Wave 20: x108, Wave 25: x324...
+    return Math.min(1000000, Math.round(4 * Math.pow(3, tier - 1)));
+  }
+
+  function rollEnemyBuffs(bossRole, isApexBoss, waveNumber) {
+    const pool = Object.keys(ENEMY_BUFF_DEFS);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    let count = 0;
+    if (isApexBoss) count = 3;
+    else if (bossRole === "boss") count = 2;
+    else if (bossRole === "miniboss") count = waveNumber >= 15 ? 2 : 1;
+    else if (waveNumber >= 4 && Math.random() < Math.min(0.45, 0.14 + (waveNumber - 4) * 0.03)) count = 1;
+    return pool.slice(0, count);
+  }
+
   class Enemy {
     constructor(id, typeDef, platform, waveScale, waveNumber) {
       this.id = id;
       this.type = typeDef.key;
-      this.label = typeDef.label;
+      this.bossRole = typeDef.bossRole || null;
+      this.isMelee = Boolean(typeDef.isMelee);
+      this.isApexBoss = this.bossRole === "boss" && waveNumber > 0 && waveNumber % 20 === 0;
+      this.label = this.isApexBoss
+        ? this.isMelee
+          ? "Apex Titan Boss"
+          : "Apex Grand Boss"
+        : typeDef.label;
       this.platform = platform;
-      this.scale = typeDef.scale;
+      this.enemyBuffs = rollEnemyBuffs(this.bossRole, this.isApexBoss, waveNumber);
+      this.buffSet = new Set(this.enemyBuffs);
+      this.scale =
+        (this.isApexBoss ? (this.isMelee ? 2.3 : 2.2) : typeDef.scale) *
+        (this.buffSet.has("giant_growth") ? 1.18 : 1);
       this.color = typeDef.color;
       this.accent = typeDef.accent;
-      this.armor = typeDef.armor;
-      this.scoreValue = Math.round(typeDef.scoreValue * (1 + (waveNumber - 1) * 0.08));
 
-      this.maxHp = Math.round(typeDef.hp * waveScale);
+      const baseArmor = this.isApexBoss ? 0.38 : typeDef.armor;
+      this.armor = Math.min(0.65, baseArmor + (this.buffSet.has("fortified") ? 0.18 : 0));
+      this.bossHpMult = getBossHpMultiplier(typeDef, waveNumber);
+      this.scoreValue = Math.round(
+        typeDef.scoreValue *
+          (1 + (waveNumber - 1) * 0.08) *
+          (this.isApexBoss ? 3 : 1) *
+          (1 + this.enemyBuffs.length * 0.15)
+      );
+
+      this.maxHp = Math.round(
+        typeDef.hp * waveScale * this.bossHpMult * (this.buffSet.has("giant_growth") ? 1.28 : 1)
+      );
       this.hp = this.maxHp;
-      this.baseSpeed = typeDef.speed * (1 + Math.min(0.45, (waveNumber - 1) * 0.03));
-      this.damage = Math.round(typeDef.damage * (1 + Math.min(0.6, (waveNumber - 1) * 0.05)));
+      const hasteMult = (this.buffSet.has("haste") ? 1.38 : 1) * (this.buffSet.has("wind_step") ? 1.35 : 1);
+      const berserkMult =
+        (this.buffSet.has("berserk") ? 1.32 : 1) *
+        (this.buffSet.has("giant_growth") ? 1.12 : 1) *
+        (this.buffSet.has("heavy_impact") ? 1.2 : 1);
+      this.baseSpeed =
+        typeDef.speed *
+        (1 + Math.min(0.45, (waveNumber - 1) * 0.03)) *
+        (this.isApexBoss ? 1.15 : 1) *
+        hasteMult;
+      this.damage = Math.round(
+        typeDef.damage *
+          (1 + Math.min(0.6, (waveNumber - 1) * 0.05)) *
+          (this.isApexBoss ? 1.25 : 1) *
+          berserkMult
+      );
 
       this.x = platform.x + platform.w * 0.5;
       this.y = platform.y; // Feet locked to platform surface
       this.patrolDir = Math.random() < 0.5 ? -1 : 1;
       this.patrolWait = randRange(0.2, 1.0);
 
-      this.attackCooldown = randRange(1.4, typeDef.attackCd);
-      this.maxAttackCd = Math.max(1.6, typeDef.attackCd - Math.min(0.7, waveNumber * 0.04));
-      this.aimCharge = 0; // 0..1 telegraph before shooting
+      this.attackCooldown = randRange(1.2, typeDef.attackCd);
+      this.maxAttackCd = Math.max(
+        0.9,
+        (typeDef.attackCd - Math.min(0.7, waveNumber * 0.04)) /
+          ((this.buffSet.has("berserk") ? 1.22 : 1) * (this.buffSet.has("swift_strike") ? 1.32 : 1))
+      );
+      this.aimCharge = 0; // 0..1 telegraph before shooting / striking
       this.isCharging = false;
 
-      this.canDodge = typeDef.canDodge && (typeDef.key === "elite" || waveNumber >= 3);
+      this.canDodge =
+        typeDef.canDodge &&
+        (typeDef.key === "elite" || this.bossRole !== null || waveNumber >= 3);
       this.dodgeCd = 0;
       this.dodgeFlash = 0;
 
-      // Elite special skill: arcane barrier + periodic twin-bolt attack
-      this.eliteShield = typeDef.key === "elite" ? 1 : 0;
+      // Elite & Boss special skill: arcane barrier + unique boss skill pools
+      this.eliteShield = this.isApexBoss
+        ? 5
+        : this.bossRole === "boss"
+        ? 3
+        : this.bossRole === "miniboss"
+        ? 2
+        : typeDef.key === "elite"
+        ? 1
+        : 0;
       this.attackCount = 0;
+      this.enraged = false;
+      if (this.isApexBoss) {
+        this.bossSkillPool = this.isMelee
+          ? ["leap_slam", "crescent_storm", "gravity_vortex", "void_barrier", "doom_summon"]
+          : ["meteor", "shockwave_barrage", "gravity_vortex", "void_barrier", "doom_summon"];
+      } else if (this.bossRole === "boss") {
+        this.bossSkillPool = this.isMelee
+          ? ["leap_slam", "crescent_storm"]
+          : ["meteor", "shockwave_barrage"];
+      } else if (this.bossRole === "miniboss") {
+        this.bossSkillPool = this.isMelee ? ["leap_slam", "whirlwind_slash"] : ["blink"];
+      } else {
+        this.bossSkillPool = [];
+      }
+
+      this.skillCursor = 0;
+      this.healSkillUses = 0;
+      this.specialCooldown = this.isApexBoss ? 2.0 : this.bossRole ? 2.4 : 999;
+      this.shieldRegenCooldown = this.bossRole === "boss" ? 9.0 : 999;
+      this.skillTelegraph = 0;
+      this.pendingSkill = null;
+      this.meteorTargetX = 0;
+      this.meleeSwingTimer = 0;
+      this.regenTimer = 0;
+      this.barrierPulseTimer = 8.0;
+      this.overcharged = false;
 
       // Status effects
       this.burn = null; // { dps, timer, tickAcc }
-      this.chill = null; // { slow, timer }
+      this.chill = null; // { slow, fragileBonus, timer }
       this.frozenTimer = 0;
+      this.freezeImmunityTimer = 0;
       this.poison = null; // { dps, stacks, timer, tickAcc }
 
       this.hurtTimer = 0;
@@ -1095,6 +1595,11 @@
       this.deathTimer = 0;
       this.animTime = randRange(0, 10);
       this.headshotDeath = false;
+      this.facing = -1;
+    }
+
+    isBossEntity() {
+      return this.bossRole === "miniboss" || this.bossRole === "boss";
     }
 
     getHitboxes() {
@@ -1111,15 +1616,33 @@
       return 1;
     }
 
-    update(dt, player, arrows, callbacks) {
+    update(dt, player, arrows, callbacks, terrain = null) {
       this.animTime += dt;
       if (this.hurtTimer > 0) this.hurtTimer = Math.max(0, this.hurtTimer - dt);
       if (this.dodgeCd > 0) this.dodgeCd = Math.max(0, this.dodgeCd - dt);
       if (this.dodgeFlash > 0) this.dodgeFlash = Math.max(0, this.dodgeFlash - dt);
+      if (this.freezeImmunityTimer > 0) this.freezeImmunityTimer = Math.max(0, this.freezeImmunityTimer - dt);
+      if (this.meleeSwingTimer > 0) this.meleeSwingTimer = Math.max(0, this.meleeSwingTimer - dt);
 
       if (this.dead) {
         this.deathTimer += dt;
         return;
+      }
+
+      if (player) {
+        this.facing = player.x < this.x ? -1 : 1;
+      }
+
+      // Regen enemy buff (heals % Max HP periodically, capped reasonably on bosses)
+      if (this.buffSet.has("regen") && this.hp < this.maxHp) {
+        this.regenTimer += dt;
+        if (this.regenTimer >= 1.0) {
+          this.regenTimer -= 1.0;
+          const regenAmt = this.isBossEntity()
+            ? Math.min(Math.round(this.maxHp * 0.008), 320)
+            : Math.max(2, Math.round(this.maxHp * 0.03));
+          this.hp = Math.min(this.maxHp, this.hp + regenAmt);
+        }
       }
 
       // Status effects DoTs
@@ -1133,25 +1656,119 @@
         this.frozenTimer = Math.max(0, this.frozenTimer - dt);
         this.isCharging = false;
         this.aimCharge = 0;
+        this.pendingSkill = null;
+        this.skillTelegraph = 0;
         return;
       }
 
-      // Dodge reaction to incoming close arrow
-      if (this.canDodge && this.dodgeCd <= 0) {
+      // Phase 2 Enrage at <= 50% HP for Mini Boss & Grand Boss
+      if (this.isBossEntity() && !this.enraged && this.hp <= this.maxHp * 0.5) {
+        this.enraged = true;
+        this.baseSpeed *= 1.28;
+        this.maxAttackCd = Math.max(1.05, this.maxAttackCd * 0.78);
+        if (callbacks.onBossEnrage) callbacks.onBossEnrage(this);
+      }
+
+      // Overcharge enemy buff triggers once below 45% HP
+      if (this.buffSet.has("overcharge") && !this.overcharged && this.hp <= this.maxHp * 0.45) {
+        this.overcharged = true;
+        this.baseSpeed *= 1.25;
+        this.damage = Math.round(this.damage * 1.18);
+        this.maxAttackCd = Math.max(0.88, this.maxAttackCd * 0.78);
+        if (this.isBossEntity()) this.eliteShield += 1;
+        if (callbacks.onOvercharge) callbacks.onOvercharge(this);
+      }
+
+      // Grand Boss periodic Shield Regeneration & Barrier Pulse enemy buff
+      if (this.bossRole === "boss" && this.eliteShield === 0) {
+        this.shieldRegenCooldown -= dt * moveMult;
+        if (this.shieldRegenCooldown <= 0) {
+          this.shieldRegenCooldown = 9.5;
+          this.eliteShield = 2;
+          if (callbacks.onBossShieldRegen) callbacks.onBossShieldRegen(this);
+        }
+      }
+      if (this.buffSet.has("barrier_pulse")) {
+        this.barrierPulseTimer -= dt * moveMult;
+        if (this.barrierPulseTimer <= 0) {
+          this.barrierPulseTimer = 8.0;
+          const cap = this.isBossEntity() ? 5 : 2;
+          if (this.eliteShield < cap) {
+            this.eliteShield += 1;
+            if (callbacks.onBossShieldRegen) callbacks.onBossShieldRegen(this);
+          }
+        }
+      }
+
+      // Mini Boss, Grand Boss & Apex Grand Boss signature skills
+      if (this.bossSkillPool.length > 0 && player) {
+        if (!this.pendingSkill) {
+          this.specialCooldown -= dt * moveMult;
+          if (this.specialCooldown <= 0) {
+            const picked = this.bossSkillPool[this.skillCursor % this.bossSkillPool.length];
+            this.skillCursor += 1;
+            this.pendingSkill = picked;
+            this.skillTelegraph = 0;
+            this.meteorTargetX = player.x;
+          }
+        } else {
+          const chargeDuration = this.isApexBoss ? 0.55 : this.pendingSkill === "meteor" ? 0.75 : 0.5;
+          this.skillTelegraph += (dt * moveMult) / chargeDuration;
+          if (this.skillTelegraph >= 1) {
+            const skill = this.pendingSkill;
+            this.pendingSkill = null;
+            this.skillTelegraph = 0;
+            if (this.isApexBoss) {
+              this.specialCooldown = this.enraged ? 3.2 : 4.2;
+            } else {
+              this.specialCooldown =
+                skill === "meteor" ? (this.enraged ? 4.5 : 5.8) : this.enraged ? 3.8 : 5.0;
+            }
+            if (skill === "blink" || skill === "doom_summon") {
+              const step = (Math.random() < 0.5 ? -1 : 1) * randRange(120, 175);
+              if (terrain) {
+                this.x = Math.max(player.x + 140, this.x + step);
+                this.y = terrain.surfaceAt(this.x);
+              } else {
+                const margin = 22 * this.scale;
+                this.x = clamp(this.x + step, this.platform.x + margin, this.platform.x + this.platform.w - margin);
+              }
+              this.dodgeFlash = 0.4;
+            }
+            if (callbacks.onBossSkill) callbacks.onBossSkill(this, skill, player);
+          }
+        }
+      }
+
+      // Dodge reaction to incoming close arrow from either direction (or shadow_cloak phase evade)
+      if ((this.canDodge || this.buffSet.has("shadow_cloak")) && this.dodgeCd <= 0) {
         for (let i = 0; i < arrows.length; i++) {
           const a = arrows[i];
           if (a.stuck || a.hitIds.has(this.id)) continue;
-          if (a.vx > 0 && a.x < this.x && this.x - a.x < 175 && Math.abs(a.y - (this.y - 36)) < 75) {
-            const margin = 22 * this.scale;
-            const minX = this.platform.x + margin;
-            const maxX = this.platform.x + this.platform.w - margin;
-            const step = 52 * (Math.random() < 0.5 ? -1 : 1);
-            let targetX = clamp(this.x + step, minX, maxX);
-            if (Math.abs(targetX - this.x) < 18) {
-              targetX = clamp(this.x - step, minX, maxX);
+          const approaching = (this.x - a.x) * a.vx > 0;
+          if (approaching && Math.abs(this.x - a.x) < 185 && Math.abs(a.y - (this.y - 36 * this.scale)) < 80) {
+            const hasShadow = this.buffSet.has("shadow_cloak");
+            const step = (hasShadow ? 70 : 52) * (Math.random() < 0.5 ? -1 : 1);
+            if (terrain) {
+              this.x += step;
+              this.y = terrain.surfaceAt(this.x);
+            } else {
+              const margin = 22 * this.scale;
+              const minX = this.platform.x + margin;
+              const maxX = this.platform.x + this.platform.w - margin;
+              let targetX = clamp(this.x + step, minX, maxX);
+              if (Math.abs(targetX - this.x) < 18) {
+                targetX = clamp(this.x - step, minX, maxX);
+              }
+              this.x = targetX;
             }
-            this.x = targetX;
-            this.dodgeCd = this.type === "elite" ? 4.2 : 5.5;
+            this.dodgeCd = this.buffSet.has("haste")
+              ? 2.8
+              : hasShadow
+              ? 3.4
+              : this.type === "elite"
+              ? 4.2
+              : 5.5;
             this.dodgeFlash = 0.28;
             callbacks.onDodge(this);
             break;
@@ -1159,41 +1776,76 @@
         }
       }
 
-      // Platform-constrained patrol movement
-      const margin = 20 * this.scale;
-      const minX = this.platform.x + margin;
-      const maxX = this.platform.x + this.platform.w - margin;
-      if (maxX > minX + 6) {
-        if (this.patrolWait > 0) {
-          this.patrolWait -= dt * moveMult;
+      // Movement: melee enemies aggressively close distance; ranged enemies hold tactical spacing
+      if (terrain && player) {
+        const dx = player.x - this.x;
+        const dist = Math.abs(dx);
+        const dirToPlayer = dx >= 0 ? 1 : -1;
+        if (this.isMelee) {
+          const stopRange = 54 * this.scale;
+          if (dist > stopRange) {
+            const windDash = this.buffSet.has("wind_step") && Math.random() < 0.03 ? 2.4 : 1;
+            this.x += dirToPlayer * this.baseSpeed * moveMult * windDash * dt;
+            this.patrolWait = 0;
+          } else {
+            this.patrolWait = 0.15;
+          }
+        } else if (dist > 480) {
+          this.x += dirToPlayer * this.baseSpeed * moveMult * dt;
+          this.patrolWait = 0;
+        } else if (dist < 190) {
+          this.x -= dirToPlayer * this.baseSpeed * 0.65 * moveMult * dt;
+          this.patrolWait = 0;
         } else {
-          this.x += this.patrolDir * this.baseSpeed * moveMult * dt;
-          if (this.x <= minX) {
-            this.x = minX;
-            this.patrolDir = 1;
-            this.patrolWait = randRange(0.25, 0.9);
-          } else if (this.x >= maxX) {
-            this.x = maxX;
-            this.patrolDir = -1;
-            this.patrolWait = randRange(0.25, 0.9);
+          this.patrolWait = 0.2;
+        }
+        this.y = terrain.surfaceAt(this.x);
+      } else {
+        const margin = 20 * this.scale;
+        const minX = this.platform.x + margin;
+        const maxX = this.platform.x + this.platform.w - margin;
+        if (maxX > minX + 6) {
+          if (this.patrolWait > 0) {
+            this.patrolWait -= dt * moveMult;
+          } else {
+            this.x += this.patrolDir * this.baseSpeed * moveMult * dt;
+            if (this.x <= minX) {
+              this.x = minX;
+              this.patrolDir = 1;
+              this.patrolWait = randRange(0.25, 0.9);
+            } else if (this.x >= maxX) {
+              this.x = maxX;
+              this.patrolDir = -1;
+              this.patrolWait = randRange(0.25, 0.9);
+            }
           }
         }
       }
 
-      // Attack cycle with clear telegraph
+      // Attack cycle with clear telegraph (accelerated by Blood Frenzy buff)
+      const frenzyMult =
+        this.buffSet.has("blood_frenzy") &&
+        (this.hp <= this.maxHp * 0.5 || (player && player.hp <= player.maxHp * 0.5))
+          ? 1.3
+          : 1;
       if (!this.isCharging) {
-        this.attackCooldown -= dt * moveMult;
+        this.attackCooldown -= dt * moveMult * frenzyMult;
         if (this.attackCooldown <= 0) {
           this.isCharging = true;
           this.aimCharge = 0;
         }
       } else {
-        this.aimCharge += (dt * moveMult) / 1.05;
+        const chargeSpeed = this.isMelee ? 0.72 : 1.05;
+        this.aimCharge += (dt * moveMult * frenzyMult) / chargeSpeed;
         if (this.aimCharge >= 1) {
           this.isCharging = false;
           this.aimCharge = 0;
           this.attackCooldown = this.maxAttackCd * randRange(0.85, 1.15);
-          callbacks.onEnemyFire(this, player);
+          if (this.isMelee && callbacks.onMeleeAttack) {
+            callbacks.onMeleeAttack(this, player);
+          } else {
+            callbacks.onEnemyFire(this, player);
+          }
         }
       }
     }
@@ -1229,7 +1881,7 @@
   }
 
   class Arrow {
-    constructor({ x, y, vx, vy, damage, mods, volleyId, endlessMode = false }) {
+    constructor({ x, y, vx, vy, damage, mods, volleyId, endlessMode = false, forceCrit = false, isBonusCritArrow = false }) {
       this.x = x;
       this.y = y;
       this.prevX = x;
@@ -1243,8 +1895,11 @@
       this.mods = mods;
       this.volleyId = volleyId;
       this.endlessMode = endlessMode;
+      this.forceCrit = forceCrit;
+      this.isBonusCritArrow = isBonusCritArrow;
 
       this.remainingPierces = mods.pierceCount;
+      this.remainingRicochets = mods.ricochetLevel || 0;
       this.pierceIndex = 0;
       this.hitIds = new Set();
 
@@ -1291,9 +1946,9 @@
             const dx = tx - this.x;
             const dy = ty - this.y;
             const d = Math.hypot(dx, dy);
-            if (d < 520 && d > 12) {
+            if (d < 760 && d > 12) {
               const dot = (dx * dirX + dy * dirY) / d;
-              if (dot > 0.2 && d < bestDist) {
+              if (dot > -0.1 && d < bestDist) {
                 bestDist = d;
                 bestTarget = { dx, dy };
               }
@@ -1324,6 +1979,7 @@
 
       if (
         (!this.endlessMode && (this.x < -120 || this.x > CONFIG.WORLD_W + 120)) ||
+        (this.endlessMode && (this.age > 5.5 || Math.abs(this.x - this.startX) > 2000)) ||
         this.y > CONFIG.WORLD_H + 120 ||
         this.y < -900
       ) {
@@ -1333,11 +1989,12 @@
   }
 
   class EnemyProjectile {
-    constructor({ x, y, vx, vy, damage, color, radius = 6, kind = "arrow", endlessMode = false }) {
+    constructor({ x, y, vx, vy, damage, color, radius = 6, kind = "arrow", endlessMode = false, splitTime = 0 }) {
       this.x = x;
       this.y = y;
       this.prevX = x;
       this.prevY = y;
+      this.startX = x;
       this.vx = vx;
       this.vy = vy;
       this.damage = damage;
@@ -1345,12 +2002,16 @@
       this.radius = radius;
       this.kind = kind;
       this.endlessMode = endlessMode;
+      this.splitTime = splitTime;
+      this.hasSplit = false;
+      this.age = 0;
       this.angle = Math.atan2(vy, vx);
       this.trail = [{ x, y }];
       this.remove = false;
     }
 
     update(dt) {
+      this.age += dt;
       this.prevX = this.x;
       this.prevY = this.y;
       this.vy += CONFIG.GRAVITY * dt;
@@ -1362,6 +2023,7 @@
 
       if (
         (!this.endlessMode && (this.x < -120 || this.x > CONFIG.WORLD_W + 120)) ||
+        (this.endlessMode && (this.age > 5.5 || Math.abs(this.x - this.startX) > 2000)) ||
         this.y > CONFIG.WORLD_H + 120
       ) {
         this.remove = true;
@@ -1388,11 +2050,15 @@
       const playerPlatform = { x: px, y: py, w: pw, h: 20, kind: "player" };
       platforms.push(playerPlatform);
 
-      // 2. Enemy count: 1-3 per wave, ramping cleanly
+      // 2. Enemy count: 1-3 per wave (always capped <= MAX_ENEMIES_PER_SPAWN = 30)
+      const isBigBossWave = wave % 10 === 0;
+      const isMiniBossWave = !isBigBossWave && wave % 5 === 0;
       let enemyCount = 1;
-      if (wave === 1) enemyCount = Math.random() < 0.55 ? 1 : 2;
+      if (isBigBossWave || isMiniBossWave) enemyCount = 3;
+      else if (wave === 1) enemyCount = Math.random() < 0.55 ? 1 : 2;
       else if (wave <= 3) enemyCount = randInt(2, 3);
       else enemyCount = Math.random() < 0.25 ? 2 : 3;
+      enemyCount = Math.min(CONFIG.MAX_ENEMIES_PER_SPAWN, enemyCount);
 
       // 3. Non-overlapping Enemy Platforms on Right Half
       const enemyPlatforms = [];
@@ -1442,14 +2108,30 @@
         }
       }
 
-      // 5. Spawn enemies on their platforms with progressive HP scaling
-      const waveScale = (1 + (wave - 1) * 0.18) * Math.pow(1.09, Math.max(0, wave - 1));
+      // 5. Spawn enemies on their platforms with progressive HP scaling (+ Ranged/Melee Mini Boss & Grand Boss)
+      const waveScale = (1 + (wave - 1) * 0.15) * Math.pow(1.065, Math.max(0, wave - 1));
       const enemies = enemyPlatforms.map((plat, idx) => {
-        const typeKey = this.pickEnemyType(wave, idx);
+        let typeKey = this.pickEnemyType(wave, idx);
+        if (idx === 0 && isBigBossWave) typeKey = this.pickBossType(wave, true);
+        else if (idx === 0 && isMiniBossWave) typeKey = this.pickBossType(wave, false);
         return new Enemy(this.nextEnemyId++, ENEMY_TYPES[typeKey], plat, waveScale, wave);
       });
 
-      return { playerPlatform, platforms, obstacles, enemies, waveScale };
+      const bossKind = isBigBossWave ? "boss" : isMiniBossWave ? "miniboss" : null;
+      return { playerPlatform, platforms, obstacles, enemies, waveScale, bossKind };
+    }
+
+    pickBossType(wave, isBigBoss) {
+      if (isBigBoss) {
+        if (wave % 20 === 0) {
+          // Apex Bosses (20, 40, 60...) alternate: Wave 20 Melee Apex, Wave 40 Ranged Apex
+          return (wave / 20) % 2 === 1 ? "melee_boss" : "boss";
+        }
+        // Regular Grand Bosses (10, 30, 50...) alternate: Wave 10 Ranged, Wave 30 Melee
+        return ((wave - 10) / 20) % 2 === 1 ? "melee_boss" : "boss";
+      }
+      // Wave 5: Phantom Mini Boss, Wave 15: Juggernaut Melee Mini Boss (alternating every 5x odd tier)
+      return Math.floor(wave / 5) % 4 === 3 ? "melee_miniboss" : "miniboss";
     }
 
     pickEnemyType(wave, slotIndex) {
@@ -1458,23 +2140,26 @@
 
       const roll = Math.random();
       if (wave === 3) {
-        if (roll < 0.4) return "normal";
-        if (roll < 0.72) return "fast";
+        if (roll < 0.35) return "normal";
+        if (roll < 0.62) return "fast";
+        if (roll < 0.84) return "slayer";
         return "armored";
       }
       if (wave <= 5) {
-        if (roll < 0.25) return "normal";
-        if (roll < 0.5) return "fast";
-        if (roll < 0.75) return "armored";
+        if (roll < 0.18) return "normal";
+        if (roll < 0.38) return "fast";
+        if (roll < 0.58) return "slayer";
+        if (roll < 0.78) return "armored";
         if (roll < 0.92) return "tank";
         return "elite";
       }
-      // Wave 6+ progressive elite/tank odds without sudden spikes
-      const eliteChance = Math.min(0.32, 0.12 + (wave - 5) * 0.025);
+      // Wave 6+ progressive elite/melee/tank odds
+      const eliteChance = Math.min(0.28, 0.1 + (wave - 5) * 0.02);
       if (roll < eliteChance) return "elite";
-      if (roll < eliteChance + 0.24) return "tank";
-      if (roll < eliteChance + 0.48) return "armored";
-      if (roll < eliteChance + 0.76) return "fast";
+      if (roll < eliteChance + 0.22) return "slayer";
+      if (roll < eliteChance + 0.42) return "tank";
+      if (roll < eliteChance + 0.64) return "armored";
+      if (roll < eliteChance + 0.84) return "fast";
       return "normal";
     }
   }
@@ -1494,7 +2179,7 @@
           x: this.nextX,
           y: this.lastY,
           w: CONFIG.TERRAIN_SEGMENT_WIDTH,
-          h: 22,
+          h: CONFIG.WORLD_H + 240 - this.lastY,
           kind: "terrain",
         };
         this.segments.push({ id: this.nextId++, platform });
@@ -1637,6 +2322,158 @@
       world.floatingTexts.forEach((ft) => this.drawFloatingText(ctx, ft));
 
       ctx.restore();
+
+      // Screen-pinned Boss Battle HP Bar when a Mini Boss or Grand Boss is active
+      const activeBoss = world.enemies
+        .filter((e) => !e.dead && e.isBossEntity())
+        .sort((a, b) => b.maxHp - a.maxHp)[0];
+      if (activeBoss) {
+        this.drawBossBannerBar(ctx, cw, activeBoss);
+      }
+    }
+
+    layoutBossChips(ctx, items, maxW, pillH = 19, gap = 6) {
+      if (!items || items.length === 0) return { rows: [], height: 0 };
+      ctx.font = "700 10.5px 'Segoe UI', sans-serif";
+      const rows = [];
+      let row = [];
+      let rowW = 0;
+      for (const item of items) {
+        const w = Math.ceil(ctx.measureText(item.text).width) + 14;
+        if (row.length > 0 && rowW + gap + w > maxW) {
+          rows.push({ items: row, width: rowW });
+          row = [];
+          rowW = 0;
+        }
+        row.push({ ...item, w });
+        rowW += (row.length > 1 ? gap : 0) + w;
+      }
+      if (row.length > 0) rows.push({ items: row, width: rowW });
+      return {
+        rows,
+        height: rows.length * pillH + Math.max(0, rows.length - 1) * 4,
+      };
+    }
+
+    drawBossBannerBar(ctx, cw, boss) {
+      ctx.save();
+      ctx.scale(this.dpr, this.dpr);
+      const barW = Math.min(620, cw - 36);
+      const barH = 13;
+      const x = (cw - barW) * 0.5;
+      const y = 30;
+      const ratio = clamp(boss.hp / Math.max(1, boss.maxHp), 0, 1);
+      const isGrand = boss.bossRole === "boss";
+
+      const skillChips = (boss.bossSkillPool || []).map((skId) => {
+        const meta = BOSS_SKILL_META[skId] || { icon: "✦", label: skId, color: "#f472b6" };
+        return {
+          text: `${meta.icon} ${meta.label}`,
+          color: meta.color,
+          active: boss.pendingSkill === skId,
+        };
+      });
+      const buffChips = (boss.enemyBuffs || []).map((bId) => {
+        const bDef = ENEMY_BUFF_DEFS[bId] || { icon: "✨", name: bId, color: "#e2e8f0" };
+        return {
+          text: `${bDef.icon} ${bDef.name}`,
+          color: bDef.color,
+          active: false,
+        };
+      });
+
+      const skillLayout = this.layoutBossChips(ctx, skillChips, barW, 18, 5);
+      const buffLayout = this.layoutBossChips(ctx, buffChips, barW, 17, 5);
+
+      const headerH = 22 + barH;
+      const skillsGap = skillLayout.height > 0 ? 7 : 0;
+      const buffsGap = buffLayout.height > 0 ? 5 : 0;
+      const totalH = headerH + skillsGap + skillLayout.height + buffsGap + buffLayout.height + 10;
+
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      this.roundRect(ctx, x - 10, y - 22, barW + 20, totalH, 10);
+      ctx.fill();
+      ctx.strokeStyle = boss.isApexBoss
+        ? "rgba(250, 204, 21, 0.72)"
+        : isGrand
+        ? "rgba(239, 68, 68, 0.55)"
+        : "rgba(244, 63, 94, 0.45)";
+      ctx.lineWidth = boss.isApexBoss ? 2 : 1.5;
+      ctx.stroke();
+
+      ctx.font = "800 12px 'Segoe UI', sans-serif";
+      ctx.fillStyle = boss.isApexBoss ? "#fde047" : isGrand ? "#fca5a5" : "#fbcfe8";
+      ctx.textAlign = "left";
+      const roleTag = boss.isMelee ? " • ⚔️ CẬN CHIẾN" : "";
+      const phaseTxt = boss.enraged ? " • CUỒNG NỘ" : "";
+      const shieldTxt = boss.eliteShield > 0 ? ` • 🛡️${boss.eliteShield}` : "";
+      ctx.fillText(
+        `${boss.label.toUpperCase()} (HP ×${boss.bossHpMult})${roleTag}${phaseTxt}${shieldTxt}`,
+        x,
+        y - 6
+      );
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillText(`${boss.hp.toLocaleString()} / ${boss.maxHp.toLocaleString()}`, x + barW, y - 6);
+
+      ctx.fillStyle = "rgba(30, 41, 59, 0.95)";
+      this.roundRect(ctx, x, y, barW, barH, 6);
+      ctx.fill();
+
+      const grad = ctx.createLinearGradient(x, y, x + barW, y);
+      if (boss.isApexBoss) {
+        grad.addColorStop(0, "#dc2626");
+        grad.addColorStop(0.5, "#f97316");
+        grad.addColorStop(1, "#facc15");
+      } else if (isGrand) {
+        grad.addColorStop(0, "#be123c");
+        grad.addColorStop(1, "#fb7185");
+      } else {
+        grad.addColorStop(0, "#9d174d");
+        grad.addColorStop(1, "#f472b6");
+      }
+      if (ratio > 0) {
+        ctx.fillStyle = grad;
+        this.roundRect(ctx, x, y, Math.max(8, barW * ratio), barH, 6);
+        ctx.fill();
+      }
+
+      // Draw Special Boss Skills row(s)
+      let cursorY = y + barH + skillsGap;
+      const drawChipRows = (layout, pillH, gap, isSkillRow) => {
+        ctx.font = "700 10.5px 'Segoe UI', sans-serif";
+        ctx.textBaseline = "middle";
+        for (const r of layout.rows) {
+          let cx = x + (barW - r.width) * 0.5;
+          for (const chip of r.items) {
+            ctx.fillStyle = chip.active ? "rgba(250, 204, 21, 0.25)" : isSkillRow ? "rgba(30, 41, 59, 0.92)" : "rgba(15, 23, 42, 0.92)";
+            this.roundRect(ctx, cx, cursorY, chip.w, pillH, 5);
+            ctx.fill();
+            ctx.strokeStyle = chip.active ? "#fde047" : chip.color;
+            ctx.lineWidth = chip.active ? 1.8 : 1;
+            ctx.stroke();
+
+            ctx.fillStyle = chip.active ? "#fef08a" : chip.color;
+            ctx.textAlign = "center";
+            ctx.fillText(chip.text, cx + chip.w * 0.5, cursorY + pillH * 0.5 + 0.5);
+            cx += chip.w + gap;
+          }
+          cursorY += pillH + 4;
+        }
+      };
+
+      if (skillLayout.rows.length > 0) {
+        drawChipRows(skillLayout, 18, 5, true);
+        cursorY += buffsGap - 4;
+      } else {
+        cursorY += buffsGap;
+      }
+      if (buffLayout.rows.length > 0) {
+        drawChipRows(buffLayout, 17, 5, false);
+      }
+
+      ctx.restore();
     }
 
     drawEndlessBackdrop(ctx, cameraX) {
@@ -1715,6 +2552,25 @@
 
     drawPlatform(ctx, plat) {
       ctx.save();
+      if (plat.kind === "terrain") {
+        // Solid continuous earth all the way to bottom of viewport
+        const earthHeight = Math.max(40, CONFIG.WORLD_H + 60 - plat.y);
+        const earthGrad = ctx.createLinearGradient(0, plat.y, 0, CONFIG.WORLD_H);
+        earthGrad.addColorStop(0, "#334155");
+        earthGrad.addColorStop(0.18, "#1e293b");
+        earthGrad.addColorStop(1, "#0b1120");
+        ctx.fillStyle = earthGrad;
+        ctx.fillRect(plat.x, plat.y, plat.w + 1, earthHeight);
+
+        // Top turf rim
+        ctx.fillStyle = "#34d399";
+        ctx.fillRect(plat.x, plat.y, plat.w + 1, 5);
+        ctx.fillStyle = "rgba(16, 185, 129, 0.28)";
+        ctx.fillRect(plat.x, plat.y + 5, plat.w + 1, 5);
+        ctx.restore();
+        return;
+      }
+
       // Drop shadow
       ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
       ctx.fillRect(plat.x + 6, plat.y + 8, plat.w, plat.h);
@@ -1735,7 +2591,7 @@
       ctx.fill();
 
       // Top glowing rim
-      ctx.fillStyle = plat.kind === "player" ? "#38bdf8" : plat.kind === "terrain" ? "#34d399" : "#64748b";
+      ctx.fillStyle = plat.kind === "player" ? "#38bdf8" : "#64748b";
       this.roundRect(ctx, plat.x, plat.y, plat.w, 4, 3);
       ctx.fill();
       ctx.restore();
@@ -1769,7 +2625,8 @@
       const x = player.x + recoil;
       const y = player.y - victoryBob;
 
-      const mainColor = player.hurtTimer > 0 ? "#fb7185" : "#f8fafc";
+      const mainColor =
+        player.hurtTimer > 0 ? "#fb7185" : player.chillTimer > 0 ? "#7dd3fc" : "#f8fafc";
       const limbWidth = 4.2;
 
       // Ground glow under player
@@ -1926,6 +2783,17 @@
         ctx.arc(player.x, player.y - 36, 44 + Math.sin(time * 8) * 2, 0, Math.PI * 2);
         ctx.stroke();
       }
+
+      // Gravity Vortex pull indicator around player
+      if (player.vortexTimer > 0) {
+        ctx.strokeStyle = "rgba(192, 132, 252, 0.8)";
+        ctx.setLineDash([5, 5]);
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(player.x, player.y - 36, 50 + Math.sin(time * 14) * 4, time * 4, time * 4 + Math.PI * 1.6);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       ctx.restore();
     }
 
@@ -1994,11 +2862,19 @@
         ctx.fill();
       }
 
-      // Elite aura & arcane shield
-      if (enemy.type === "elite" && !enemy.dead) {
-        const pulse = 24 + Math.sin(time * 5) * 3;
-        ctx.strokeStyle = enemy.eliteShield > 0 ? "rgba(250, 204, 21, 0.72)" : "rgba(168, 85, 247, 0.45)";
-        ctx.lineWidth = enemy.eliteShield > 0 ? 3 : 2;
+      // Elite / Mini Boss / Grand Boss aura & arcane shield
+      if ((enemy.type === "elite" || enemy.isBossEntity()) && !enemy.dead) {
+        const pulse = (enemy.bossRole === "boss" ? 30 : 25) + Math.sin(time * 5) * 3;
+        const baseAura =
+          enemy.bossRole === "boss"
+            ? "rgba(239, 68, 68, 0.55)"
+            : enemy.bossRole === "miniboss"
+            ? enemy.isMelee
+              ? "rgba(249, 115, 22, 0.55)"
+              : "rgba(236, 72, 153, 0.52)"
+            : "rgba(168, 85, 247, 0.45)";
+        ctx.strokeStyle = enemy.eliteShield > 0 ? "rgba(250, 204, 21, 0.78)" : baseAura;
+        ctx.lineWidth = enemy.eliteShield > 0 ? 3.2 : 2.2;
         ctx.beginPath();
         ctx.arc(0, -36, pulse, 0, Math.PI * 2);
         ctx.stroke();
@@ -2019,7 +2895,7 @@
           : 0;
 
       ctx.strokeStyle = strokeCol;
-      ctx.lineWidth = enemy.type === "tank" ? 5.2 : 4.1;
+      ctx.lineWidth = enemy.bossRole === "boss" || enemy.type === "tank" ? 5.2 : 4.1;
       ctx.lineCap = "round";
       ctx.lineJoin = "round";
 
@@ -2048,22 +2924,25 @@
       ctx.fill();
       ctx.stroke();
 
+      const dir = enemy.facing || -1;
+
       // Archetype visual identity
       if (enemy.type === "fast") {
-        // Flowing cyan scarf
+        // Flowing cyan scarf trailing behind
         ctx.strokeStyle = enemy.accent;
         ctx.lineWidth = 3;
         ctx.beginPath();
-        ctx.moveTo(2, shoulderY + 2);
-        ctx.lineTo(15, shoulderY - 3 + Math.sin(time * 9) * 3);
+        ctx.moveTo(-dir * 2, shoulderY + 2);
+        ctx.lineTo(-dir * 15, shoulderY - 3 + Math.sin(time * 9) * 3);
         ctx.stroke();
       } else if (enemy.type === "armored") {
-        // Shield + helmet visor
+        // Shield facing player + helmet visor
         ctx.fillStyle = "#64748b";
         ctx.strokeStyle = "#e2e8f0";
         ctx.lineWidth = 2;
-        ctx.fillRect(-15, -49, 7, 26);
-        ctx.strokeRect(-15, -49, 7, 26);
+        const shieldX = dir < 0 ? -15 : 8;
+        ctx.fillRect(shieldX, -49, 7, 26);
+        ctx.strokeRect(shieldX, -49, 7, 26);
         ctx.beginPath();
         ctx.arc(0, headY - 2, 10.5, Math.PI, 0);
         ctx.stroke();
@@ -2086,24 +2965,111 @@
         ctx.lineTo(4, headY - 16);
         ctx.lineTo(7, headY - 9);
         ctx.stroke();
+      } else if (enemy.bossRole === "miniboss") {
+        // Twin horns + shoulder spikes (orange/fiery for Juggernaut melee, magenta for Phantom)
+        ctx.strokeStyle = enemy.accent;
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(-8, headY - 7);
+        ctx.lineTo(-13, headY - 17);
+        ctx.moveTo(8, headY - 7);
+        ctx.lineTo(13, headY - 17);
+        ctx.moveTo(-13, shoulderY);
+        ctx.lineTo(13, shoulderY);
+        ctx.stroke();
+      } else if (enemy.bossRole === "boss") {
+        // Grand golden-crimson horned crown + heavy shoulder pauldrons
+        ctx.strokeStyle = "#fde047";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-11, headY - 8);
+        ctx.lineTo(-16, headY - 21);
+        ctx.lineTo(-6, headY - 14);
+        ctx.lineTo(0, headY - 24);
+        ctx.lineTo(6, headY - 14);
+        ctx.lineTo(16, headY - 21);
+        ctx.lineTo(11, headY - 8);
+        ctx.stroke();
+        ctx.strokeStyle = enemy.color;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(-16, shoulderY - 1);
+        ctx.lineTo(16, shoulderY - 1);
+        ctx.stroke();
+      } else if (enemy.type === "slayer") {
+        // Blade Stalker headband & trailing ribbon
+        ctx.strokeStyle = enemy.accent;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-10, headY - 4);
+        ctx.lineTo(10, headY - 4);
+        ctx.moveTo(-dir * 9, headY - 4);
+        ctx.lineTo(-dir * 20, headY - 1 + Math.sin(time * 12) * 3);
+        ctx.stroke();
       }
 
-      // Enemy weapon arm (aiming left toward player)
+      // Enemy weapon arm aiming toward player
       ctx.strokeStyle = strokeCol;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.moveTo(0, shoulderY + 2);
-      ctx.lineTo(-14, shoulderY + 5);
+      ctx.lineTo(dir * 14, shoulderY + 5);
       ctx.moveTo(0, shoulderY + 2);
-      ctx.lineTo(8, shoulderY + 12);
+      ctx.lineTo(-dir * 8, shoulderY + 12);
       ctx.stroke();
+
+      // Melee blade / greatsword visual & cleave arc
+      if (enemy.isMelee && !enemy.dead) {
+        const handX = dir * 14;
+        const handY = shoulderY + 5;
+        const bladeLen = enemy.bossRole === "boss" ? 30 : enemy.bossRole === "miniboss" ? 24 : 18;
+        const swingOffset = enemy.meleeSwingTimer > 0 ? 1.55 : enemy.isCharging ? -0.95 : -0.35;
+        const bladeAngle = (dir > 0 ? 0 : Math.PI) + dir * swingOffset;
+
+        ctx.save();
+        ctx.translate(handX, handY);
+        ctx.rotate(bladeAngle);
+        ctx.strokeStyle = enemy.bossRole === "boss" ? "#fde047" : "#f8fafc";
+        ctx.lineWidth = enemy.bossRole === "boss" ? 3.8 : 2.8;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(bladeLen, 0);
+        ctx.stroke();
+        // Crossguard
+        ctx.strokeStyle = enemy.accent;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(4, -5);
+        ctx.lineTo(4, 5);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Boss skill telegraph & Enraged aura
+      if (enemy.enraged && !enemy.dead) {
+        const ep = 28 + Math.sin(time * 10) * 3;
+        ctx.strokeStyle = enemy.bossRole === "boss" ? "rgba(239, 68, 68, 0.72)" : "rgba(236, 72, 153, 0.68)";
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, -34, ep, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (enemy.pendingSkill && !enemy.dead) {
+        const r = 10 + (1 - enemy.skillTelegraph) * 26;
+        const meta = BOSS_SKILL_META[enemy.pendingSkill];
+        ctx.strokeStyle = meta ? meta.color : "rgba(244, 114, 182, 0.92)";
+        ctx.lineWidth = enemy.isApexBoss ? 4 : 3;
+        ctx.beginPath();
+        ctx.arc(0, -36, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       // Enemy attack telegraph ring when charging
       if (enemy.isCharging && !enemy.dead) {
         ctx.strokeStyle = `rgba(251, 113, 133, ${0.4 + enemy.aimCharge * 0.6})`;
         ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(-16, shoulderY + 4, 5 + (1 - enemy.aimCharge) * 11, 0, Math.PI * 2);
+        ctx.arc(dir * 16, shoulderY + 4, 5 + (1 - enemy.aimCharge) * 11, 0, Math.PI * 2);
         ctx.stroke();
       }
 
@@ -2130,13 +3096,20 @@
 
       // HP bar & label (unscaled text readability)
       if (!enemy.dead) {
-        const barY = enemy.y - 78 * s - (enemy.type === "elite" ? 8 : 0);
-        this.drawEntityHpBar(ctx, enemy.x, barY, 44 * Math.min(1.2, s), enemy.hp / enemy.maxHp, enemy.color);
+        const isBoss = enemy.isBossEntity();
+        const barY = enemy.y - 78 * s - (isBoss ? 14 : enemy.type === "elite" ? 8 : 0);
+        const barW = isBoss ? (enemy.bossRole === "boss" ? 78 : 62) : 44 * Math.min(1.2, s);
+        this.drawEntityHpBar(ctx, enemy.x, barY, barW, enemy.hp / enemy.maxHp, enemy.color);
         ctx.save();
-        ctx.font = "700 10px 'Segoe UI', sans-serif";
+        ctx.font = isBoss ? "900 11px 'Segoe UI', sans-serif" : "700 10px 'Segoe UI', sans-serif";
         ctx.textAlign = "center";
-        ctx.fillStyle = "rgba(226, 232, 240, 0.85)";
-        ctx.fillText(`${enemy.label.toUpperCase()} • ${enemy.hp}`, enemy.x, barY - 5);
+        ctx.fillStyle = enemy.bossRole === "boss" ? "#fde047" : enemy.bossRole === "miniboss" ? "#fbcfe8" : "rgba(226, 232, 240, 0.85)";
+        const shieldTxt = enemy.eliteShield > 0 ? ` • 🛡️${enemy.eliteShield}` : "";
+        const buffIcons =
+          !isBoss && enemy.enemyBuffs && enemy.enemyBuffs.length > 0
+            ? `${enemy.enemyBuffs.map((id) => ENEMY_BUFF_DEFS[id]?.icon || "").join("")} `
+            : "";
+        ctx.fillText(`${buffIcons}${enemy.label.toUpperCase()} • ${enemy.hp}${shieldTxt}`, enemy.x, barY - 5);
         ctx.restore();
       }
     }
@@ -2152,7 +3125,7 @@
 
     drawAimPreview(ctx, preview, player, dragInfo) {
       ctx.save();
-      // Pull indicator ring at drag origin
+      // Pull indicator ring & power percentage only during touch drag slingshot
       if (dragInfo) {
         ctx.strokeStyle = "rgba(56, 189, 248, 0.35)";
         ctx.lineWidth = 1.5;
@@ -2165,21 +3138,21 @@
         ctx.moveTo(dragInfo.startX, dragInfo.startY);
         ctx.lineTo(dragInfo.currX, dragInfo.currY);
         ctx.stroke();
-      }
 
-      // Power percentage label near player
-      const pct = Math.round(player.drawRatio * 100);
-      ctx.font = "800 13px 'Segoe UI', sans-serif";
-      ctx.fillStyle = pct > 85 ? "#fbbf24" : "#38bdf8";
-      ctx.textAlign = "center";
-      ctx.fillText(`${pct}%`, player.x, player.y - 95);
+        const pct = Math.round(player.drawRatio * 100);
+        ctx.font = "800 13px 'Segoe UI', sans-serif";
+        ctx.fillStyle = pct > 85 ? "#fbbf24" : "#38bdf8";
+        ctx.textAlign = "center";
+        ctx.fillText(`${pct}%`, player.x, player.y - 95);
+      }
 
       // Parabolic dotted trajectory matching exact physics
       const pts = preview.points;
+      const baseAlpha = preview.isHover ? 0.5 : 0.85;
       for (let i = 0; i < pts.length; i++) {
         const t = i / pts.length;
-        const alpha = (1 - t) * 0.85;
-        const radius = 3.6 * (1 - t * 0.45);
+        const alpha = (1 - t) * baseAlpha;
+        const radius = (preview.isHover ? 2.8 : 3.6) * (1 - t * 0.45);
         ctx.fillStyle = `rgba(248, 250, 252, ${alpha.toFixed(2)})`;
         ctx.beginPath();
         ctx.arc(pts[i].x, pts[i].y, radius, 0, Math.PI * 2);
@@ -2255,7 +3228,52 @@
       ctx.globalAlpha = 1;
       ctx.translate(proj.x, proj.y);
       ctx.rotate(proj.angle);
-      if (proj.kind === "boulder") {
+      if (proj.kind === "meteor") {
+        ctx.fillStyle = "#f97316";
+        ctx.beginPath();
+        ctx.arc(0, 0, proj.radius + 3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(0, 0, Math.max(3, proj.radius - 2), 0, Math.PI * 2);
+        ctx.fill();
+      } else if (proj.kind === "fire_wave") {
+        ctx.fillStyle = "#ef4444";
+        ctx.beginPath();
+        ctx.ellipse(0, 0, proj.radius + 5, proj.radius, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#fde047";
+        ctx.beginPath();
+        ctx.arc(2, 0, Math.max(3, proj.radius - 2), 0, Math.PI * 2);
+        ctx.fill();
+      } else if (proj.kind === "vortex_bolt") {
+        ctx.fillStyle = "#9333ea";
+        ctx.beginPath();
+        ctx.arc(0, 0, proj.radius + 2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#e9d5ff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else if (proj.kind === "split_orb") {
+        ctx.fillStyle = "#ec4899";
+        ctx.beginPath();
+        ctx.arc(0, 0, proj.radius + 1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#fbcfe8";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else if (proj.kind === "blade_wave") {
+        ctx.strokeStyle = proj.color || "#fb923c";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(-4, 0, proj.radius + 6, -1.05, 1.05);
+        ctx.stroke();
+        ctx.strokeStyle = "#fef08a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(-2, 0, proj.radius + 3, -0.85, 0.85);
+        ctx.stroke();
+      } else if (proj.kind === "boulder") {
         ctx.fillStyle = proj.color;
         ctx.beginPath();
         ctx.arc(0, 0, proj.radius, 0, Math.PI * 2);
@@ -2366,6 +3384,10 @@
       this.endlessLevel = 1;
       this.endlessXp = 0;
       this.endlessSpawnTimer = 1.4;
+      this.lastBossLevelSpawned = 0;
+      this.activeBossId = null;
+      this.guardianRegenAcc = 0;
+      this.starfallCd = 0;
       this.keysDown = new Set();
       this.pendingBuffOptions = null;
 
@@ -2381,9 +3403,10 @@
       this.shockwaves = [];
       this.shake = 0;
 
-      // Aiming drag state
+      // Aiming / pointer state
       this.pointer = {
         active: false,
+        isMouse: false,
         id: null,
         startX: 0,
         startY: 0,
@@ -2391,6 +3414,8 @@
         currY: 0,
         holdTime: 0,
       };
+      this.mouseClient = null;
+      this.mouseWorld = null;
       this.aimPreview = null;
 
       this.bannerTimeout = null;
@@ -2502,9 +3527,21 @@
             this.resumeGame();
           }
         }
-        if (this.state === GAME_STATE.BUFF_SELECT && ["1", "2", "3"].includes(e.key)) {
+        const buffKeyMap = {
+          "1": 0,
+          "2": 1,
+          "3": 2,
+          Digit1: 0,
+          Digit2: 1,
+          Digit3: 2,
+          Numpad1: 0,
+          Numpad2: 1,
+          Numpad3: 2,
+        };
+        const buffSlot = buffKeyMap[e.key] ?? buffKeyMap[e.code];
+        if (this.state === GAME_STATE.BUFF_SELECT && buffSlot !== undefined && !e.repeat) {
           e.preventDefault();
-          this.chooseBuff(Number(e.key) - 1);
+          this.chooseBuff(buffSlot);
           return;
         }
         if (["a", "d", "w", "ArrowUp", "ArrowLeft", "ArrowRight", "j", "J", "k", "K", "1", "2", "3"].includes(e.key)) {
@@ -2520,13 +3557,19 @@
           this.endlessMode &&
           (e.key.toLowerCase() === "w" || e.key === "ArrowUp") &&
           this.state === GAME_STATE.PLAYING &&
-          this.player &&
-          this.player.jumpCount < 2 &&
-          !e.repeat
+          this.player
         ) {
-          this.player.velocityY = this.player.jumpCount === 0 ? -440 : -410;
-          this.player.jumpCount += 1;
-          this.player.grounded = false;
+          const mods = this.buffs.getModifiers();
+          const maxJumps =
+            2 + (mods.windWalkerLevel > 0 ? 1 + Math.floor((mods.windWalkerLevel - 1) / 2) : 0);
+          if (this.player.jumpCount < maxJumps && !e.repeat) {
+            this.player.velocityY = this.player.jumpCount === 0 ? -440 : -410;
+            this.player.jumpCount += 1;
+            this.player.grounded = false;
+            if (this.player.jumpCount > 2) {
+              this.spawnParticles(this.player.x, this.player.y, "#2dd4bf", 8, 120);
+            }
+          }
         }
       });
       window.addEventListener("keyup", (e) => this.keysDown.delete(e.key.toLowerCase()));
@@ -2675,10 +3718,11 @@
     startNewGame(endlessMode = false) {
       this.endlessMode = endlessMode;
       this.wave = 1;
-      this.gold = 0;
+      this.gold = CONFIG.STARTING_GOLD;
       this.buffs.reset();
       this.score.resetRun();
       this.player = new Player(200, 480);
+      this.player.grantShield(CONFIG.STARTING_SHIELD, CONFIG.SHIELD_DURATION);
       this.arrows = [];
       this.enemyProjectiles = [];
       this.supplyOrbs = [];
@@ -2690,6 +3734,12 @@
       this.endlessLevel = 1;
       this.endlessXp = 0;
       this.endlessSpawnTimer = 1.4;
+      this.lastBossLevelSpawned = 0;
+      this.activeBossId = null;
+      this.guardianRegenAcc = 0;
+      this.starfallCd = 0;
+      this.shotCounter = 0;
+      this.frostNovaHitCount = 0;
       this.keysDown.clear();
       this.pendingBuffOptions = null;
       this.dom.endlessXp.classList.toggle("hidden", !endlessMode);
@@ -2706,7 +3756,10 @@
         this.waveTimer = 0;
         this.waveTransitionLock = false;
         this.score.resetWave();
-        this.showWaveBanner("SINH TỒN VÔ TẬN", "A/D hoặc ←/→ di chuyển • W hoặc ↑ nhảy hai lần • Chuột trái để bắn");
+        this.showWaveBanner(
+          "SINH TỒN VÔ TẬN",
+          `Khởi đầu: ${CONFIG.PLAYER_MAX_HP} HP • ${CONFIG.BASE_ARROW_DAMAGE} ATK • ${CONFIG.STARTING_SHIELD}🛡️ • ${CONFIG.STARTING_GOLD}🪙 • A/D chạy, W nhảy, Chuột trái bắn`
+        );
         this.updateEndlessXpHud();
       } else {
         this.setupWave(1);
@@ -2740,25 +3793,44 @@
       this.player.aimAngle = -0.35;
       this.player.cooldownTimer = 0;
 
-      // Apply Aegis Shield buff at wave start
+      // Apply Aegis Shield & Titan Heart buffs at wave start
       const mods = this.buffs.getModifiers();
-      this.player.syncMaxHp(mods.ironWillLevel);
+      this.player.syncMaxHp(mods.ironWillLevel, mods.titanHeartLevel);
       if (mods.aegisLevel > 0) {
-        const shieldAmt = 55 * mods.aegisLevel;
-        this.player.grantShield(shieldAmt, CONFIG.SHIELD_DURATION);
+        const shieldAmt = this.player.grantShield(55 * mods.aegisLevel, CONFIG.SHIELD_DURATION, mods.holyWardLevel);
         this.spawnFloatingText(this.player.x, this.player.y - 94, `🛡️ +${shieldAmt} SHIELD`, "#38bdf8", 13);
       }
 
+      const bossEntity = this.enemies.find((e) => e.isBossEntity());
       const enemyNames = [...new Set(this.enemies.map((e) => e.label))].join(" • ");
       const hpTag = arena.waveScale > 1.05 ? ` (HP ×${arena.waveScale.toFixed(1)})` : "";
-      this.showWaveBanner(`WAVE ${waveNum}`, `${this.enemies.length} Kẻ địch: ${enemyNames}${hpTag}`);
+      if (bossEntity && bossEntity.isApexBoss) {
+        this.showWaveBanner(
+          `🔥 WAVE ${waveNum} — APEX GRAND BOSS (5 SKILL)`,
+          `Máu Boss ×${bossEntity.bossHpMult} • ${bossEntity.maxHp.toLocaleString()} HP!`
+        );
+      } else if (arena.bossKind === "boss") {
+        this.showWaveBanner(
+          `⚠️ WAVE ${waveNum} — BOSS LỚN (HP ×${bossEntity ? bossEntity.bossHpMult : 4})`,
+          `${enemyNames}${hpTag}`
+        );
+      } else if (arena.bossKind === "miniboss") {
+        this.showWaveBanner(
+          `⚔️ WAVE ${waveNum} — BOSS BÉ (HP ×${bossEntity ? bossEntity.bossHpMult : 2})`,
+          `${enemyNames}${hpTag}`
+        );
+      } else {
+        this.showWaveBanner(`WAVE ${waveNum}`, `${this.enemies.length} Kẻ địch: ${enemyNames}${hpTag}`);
+      }
       this.updateHUD();
     }
 
     updateEndlessPlayer(dt) {
       const moveLeft = this.keysDown.has("a") || this.keysDown.has("arrowleft");
       const moveRight = this.keysDown.has("d") || this.keysDown.has("arrowright");
-      this.player.velocityX = (Number(moveRight) - Number(moveLeft)) * 235;
+      const mods = this.buffs.getModifiers();
+      const speedMult = (1 + mods.windWalkerLevel * 0.18) * (this.player.chillTimer > 0 ? 0.75 : 1);
+      this.player.velocityX = (Number(moveRight) - Number(moveLeft)) * 235 * speedMult;
       if (moveLeft !== moveRight) this.player.facing = moveLeft ? -1 : 1;
       this.player.x = Math.max(20, this.player.x + this.player.velocityX * dt);
 
@@ -2778,25 +3850,41 @@
         this.player.grounded = false;
       }
 
-      if (!this.pointer.active) this.player.aimAngle = this.player.facing < 0 ? Math.PI : 0;
+      if (!this.pointer.active && !this.mouseWorld && this.player.recoilTimer <= 0) {
+        this.player.aimAngle = this.player.facing < 0 ? Math.PI : 0;
+      }
       this.terrainManager.ensureThrough(this.player.x + 2600);
       this.terrainManager.discardBehind(this.player.x);
       this.platforms = this.terrainManager.segments.map(({ platform }) => platform);
 
       this.wave = this.endlessLevel;
+      if (this.endlessLevel % 5 === 0 && this.lastBossLevelSpawned < this.endlessLevel) {
+        this.spawnEndlessBoss(this.endlessLevel);
+      }
+      if (this.activeBossId !== null) {
+        const bossAlive = this.enemies.some((e) => e.id === this.activeBossId && !e.dead);
+        if (!bossAlive) this.activeBossId = null;
+      }
+
       this.endlessSpawnTimer -= dt;
       const aliveCount = this.enemies.filter((enemy) => !enemy.dead).length;
-      const aliveLimit = 8 + this.wave * 3;
+      const aliveLimit = Math.min(CONFIG.MAX_ENEMIES_PER_SPAWN, 8 + this.wave * 3);
       if (this.endlessSpawnTimer <= 0 && aliveCount < aliveLimit) {
         this.spawnEndlessEnemies();
         this.endlessSpawnTimer = Math.max(0.7, 3.8 - this.wave * 0.1) + randRange(0, 0.8);
       }
-      this.enemies = this.enemies.filter((enemy) => enemy.x > this.player.x - 1450);
+      this.enemies = this.enemies.filter(
+        (enemy) => enemy.isBossEntity() || enemy.x > this.player.x - 1450
+      );
     }
 
     spawnEndlessEnemies() {
-      const maxBatch = Math.min(20, 4 + Math.floor((this.wave - 1) / 2));
-      const batchSize = randInt(1, maxBatch);
+      const aliveCount = this.enemies.filter((enemy) => !enemy.dead).length;
+      const remainingSlots = Math.max(0, CONFIG.MAX_ENEMIES_PER_SPAWN - aliveCount);
+      if (remainingSlots <= 0) return;
+
+      const maxBatch = Math.min(CONFIG.MAX_ENEMIES_PER_SPAWN, 4 + Math.floor((this.wave - 1) / 2));
+      const batchSize = Math.min(remainingSlots, randInt(1, maxBatch));
       this.terrainManager.ensureThrough(this.player.x + 800 + batchSize * CONFIG.TERRAIN_SEGMENT_WIDTH);
       this.platforms = this.terrainManager.segments.map(({ platform }) => platform);
       for (let i = 0; i < batchSize; i++) {
@@ -2805,7 +3893,7 @@
         if (!segment) continue;
 
         const typeKey = this.waveManager.pickEnemyType(this.wave, i);
-        const waveScale = (1 + (this.wave - 1) * 0.18) * Math.pow(1.09, Math.max(0, this.wave - 1));
+        const waveScale = (1 + (this.wave - 1) * 0.15) * Math.pow(1.065, Math.max(0, this.wave - 1));
         const enemy = new Enemy(
           this.waveManager.nextEnemyId++,
           ENEMY_TYPES[typeKey],
@@ -2823,13 +3911,74 @@
       }
     }
 
+    spawnEndlessBoss(level) {
+      this.lastBossLevelSpawned = level;
+      const isBigBoss = level % 10 === 0;
+      const typeKey = this.waveManager.pickBossType(level, isBigBoss);
+
+      // Maintain strict <= 30 alive enemies cap even when spawning boss
+      let alive = this.enemies.filter((enemy) => !enemy.dead);
+      if (alive.length >= CONFIG.MAX_ENEMIES_PER_SPAWN) {
+        const expendable = alive.find((e) => !e.isBossEntity());
+        if (expendable) {
+          this.enemies = this.enemies.filter((e) => e.id !== expendable.id);
+        } else {
+          return;
+        }
+      }
+
+      const spawnX = this.player.x + 640;
+      this.terrainManager.ensureThrough(spawnX + 300);
+      this.platforms = this.terrainManager.segments.map(({ platform }) => platform);
+      const segment = this.terrainManager.segmentAhead(spawnX);
+      if (!segment) return;
+
+      const waveScale = (1 + (level - 1) * 0.15) * Math.pow(1.065, Math.max(0, level - 1));
+      const boss = new Enemy(
+        this.waveManager.nextEnemyId++,
+        ENEMY_TYPES[typeKey],
+        segment.platform,
+        waveScale,
+        level
+      );
+      boss.x = spawnX;
+      boss.y = this.terrainManager.surfaceAt(boss.x);
+      boss.patrolDir = -1;
+      this.enemies.push(boss);
+      this.activeBossId = boss.id;
+      this.updateEndlessXpHud();
+
+      this.shake = Math.max(this.shake, boss.isApexBoss ? 14 : isBigBoss ? 10 : 6);
+      this.showWaveBanner(
+        boss.isApexBoss
+          ? `🔥 LEVEL ${level} — APEX GRAND BOSS (5 SKILL)`
+          : isBigBoss
+          ? `⚠️ LEVEL ${level} — BOSS LỚN (HP ×${boss.bossHpMult})`
+          : `⚔️ LEVEL ${level} — BOSS BÉ (HP ×${boss.bossHpMult})`,
+        `${boss.label} (HP ×${boss.bossHpMult} = ${boss.maxHp.toLocaleString()})`
+      );
+    }
+
     getXpToNextLevel() {
       return 100 + (this.endlessLevel - 1) * 35;
     }
 
     addEndlessExperience(enemy) {
-      const xpByType = { normal: 12, fast: 16, armored: 22, tank: 30, elite: 45 };
-      const earned = Math.round((xpByType[enemy.type] || 12) * (1 + (this.endlessLevel - 1) * 0.2));
+      const xpByType = {
+        normal: 12,
+        fast: 16,
+        slayer: 18,
+        armored: 22,
+        tank: 30,
+        elite: 45,
+        miniboss: 95,
+        melee_miniboss: 105,
+        boss: 210,
+        melee_boss: 230,
+      };
+      const goldRushLv = this.buffs.getLevel("goldrush");
+      const expMult = 1 + goldRushLv * 0.35;
+      const earned = Math.round((xpByType[enemy.type] || 12) * (1 + (this.endlessLevel - 1) * 0.2) * expMult);
       this.endlessXp += earned;
       this.spawnFloatingText(enemy.x, enemy.y - 36, `+${earned} XP`, "#c084fc", 13);
       this.updateEndlessXpHud();
@@ -2844,13 +3993,44 @@
       this.dom.hudWave.textContent = `LV ${this.endlessLevel}`;
     }
 
+    enforceEndlessHomingRule() {
+      if (!this.endlessMode || this.endlessLevel < 5) return false;
+      if (this.buffs.getLevel("homing") > 0) {
+        this.buffs.remove("homing");
+        this.renderBuffStrip();
+        if (this.player) {
+          this.spawnParticles(this.player.x, this.player.y - 42, "#f43f5e", 18, 170);
+          this.spawnFloatingText(
+            this.player.x,
+            this.player.y - 98,
+            "🚫 HOMING ARROW ĐÃ BỊ XÓA TỪ LV.5!",
+            "#fda4af",
+            15
+          );
+        }
+        return true;
+      }
+      return false;
+    }
+
     offerEndlessLevelUp() {
+      if (!this.endlessMode || this.state !== GAME_STATE.PLAYING) return;
+      this.enforceEndlessHomingRule();
+
+      // Spawn milestone Mini Boss (Lv 5, 15...) or Grand Boss (Lv 10, 20...) without blocking level-up
+      if (this.endlessLevel % 5 === 0 && this.lastBossLevelSpawned < this.endlessLevel) {
+        this.spawnEndlessBoss(this.endlessLevel);
+      }
+
       const required = this.getXpToNextLevel();
-      if (!this.endlessMode || this.endlessXp < required || this.state !== GAME_STATE.PLAYING) return;
+      if (this.endlessXp < required) return;
+
       this.endlessXp -= required;
       this.endlessLevel += 1;
       this.audio.playBuffSelect();
+      const homingRemoved = this.enforceEndlessHomingRule();
       this.updateEndlessXpHud();
+
       if (this.endlessLevel === 2 && this.buffs.getLevel("homing") === 0) {
         this.buffs.add("homing");
         this.storage.recordBuff("homing");
@@ -2858,51 +4038,81 @@
         this.spawnParticles(this.player.x, this.player.y - 42, "#c084fc", 24, 210);
         this.spawnFloatingText(this.player.x, this.player.y - 96, "HOMING ARROW Lv.1", "#c084fc", 16);
       }
-      const options = this.buffs.getEligibleOptions(3);
+
+      const excludeIds = this.endlessLevel >= 5 ? ["homing"] : [];
+      const options = this.buffs.getEligibleOptions(3, excludeIds);
       if (options.length > 0) {
         this.renderBuffSelection(options);
-        this.dom.buffSubtitle.textContent = this.endlessLevel === 2
-          ? "Homing Arrow Lv.1 đã được cấp miễn phí! Chọn thêm 1 buff ngẫu nhiên."
-          : `Lên cấp ${this.endlessLevel}! Chọn 1 buff ngẫu nhiên để tiếp tục sinh tồn.`;
+        if (this.endlessLevel === 2) {
+          this.dom.buffSubtitle.textContent =
+            "Homing Arrow Lv.1 đã được cấp miễn phí! Ấn phím 1, 2 hoặc 3 để chọn thêm 1 buff.";
+        } else if (homingRemoved || this.endlessLevel >= 5) {
+          this.dom.buffSubtitle.textContent =
+            `Lên cấp ${this.endlessLevel}! (Từ Lv.5+ Homing Arrow bị xóa bỏ) — Ấn phím 1, 2 hoặc 3 để chọn buff.`;
+        } else {
+          this.dom.buffSubtitle.textContent =
+            `Lên cấp ${this.endlessLevel}! Chỉ có thể chọn buff bằng cách ấn phím 1, 2 hoặc 3.`;
+        }
         this.showScreen(GAME_STATE.BUFF_SELECT);
       }
     }
 
     grantLevelAegisShield() {
-      const aegisLevel = this.buffs.getLevel("aegis");
-      if (aegisLevel === 0) return;
-      const amount = aegisLevel * 55;
-      this.player.grantShield(amount, CONFIG.SHIELD_DURATION);
+      const mods = this.buffs.getModifiers();
+      if (mods.aegisLevel === 0) return;
+      const amount = this.player.grantShield(mods.aegisLevel * 55, CONFIG.SHIELD_DURATION, mods.holyWardLevel);
       this.audio.playShieldUp();
       this.spawnParticles(this.player.x, this.player.y - 36, "#38bdf8", 20, 180);
       this.spawnFloatingText(this.player.x, this.player.y - 92, `🛡️ +${amount} SHIELD`, "#7dd3fc", 16);
       this.updateHUD();
     }
 
-    fireAtNearestEnemy() {
+    fireAtNearestEnemy(clickX = null, clickY = null) {
       if (!this.player || this.player.cooldownTimer > 0 || this.state !== GAME_STATE.PLAYING) return;
-      const direction = this.player.facing;
-      const targets = this.enemies.filter(
-        (enemy) => !enemy.dead && (enemy.x - this.player.x) * direction > 0
-      );
-      const target = targets.sort((a, b) => Math.abs(a.x - this.player.x) - Math.abs(b.x - this.player.x))[0];
+      const alive = this.enemies.filter((enemy) => !enemy.dead);
+      let target = null;
+      if (clickX !== null && clickY !== null) {
+        target = alive.sort(
+          (a, b) =>
+            dist2(a.x, a.y - 36 * a.scale, clickX, clickY) -
+            dist2(b.x, b.y - 36 * b.scale, clickX, clickY)
+        )[0];
+      } else {
+        const direction = this.player.facing;
+        const directional = alive.filter((enemy) => (enemy.x - this.player.x) * direction > 0);
+        const pool = directional.length > 0 ? directional : alive;
+        target = pool.sort((a, b) => Math.abs(a.x - this.player.x) - Math.abs(b.x - this.player.x))[0];
+      }
+
+      if (!target && clickX !== null && clickY !== null) {
+        this.fireAtPoint(clickX, clickY);
+        return;
+      }
+
       const shoulder = { x: this.player.x + 4, y: this.player.y - 46 };
+      if (this.endlessMode && target && Math.abs(target.x - this.player.x) > 4) {
+        this.player.facing = target.x < this.player.x ? -1 : 1;
+      }
+
+      const mods = this.buffs.getModifiers();
+      const speed = CONFIG.MAX_SPEED * mods.speedMult;
       const targetX = target ? target.x : this.player.x + this.player.facing * 600;
-      const targetY = target ? target.y - 42 * target.scale : shoulder.y - 70;
+      const rawTargetY = target ? target.y - 42 * target.scale : shoulder.y - 70;
+      const estTime = Math.hypot(targetX - shoulder.x, rawTargetY - shoulder.y) / speed;
+      const leadTargetY = target ? rawTargetY - 0.35 * CONFIG.GRAVITY * estTime * estTime : rawTargetY;
+
       const angle = clamp(
-        Math.atan2(targetY - shoulder.y, targetX - shoulder.x),
+        Math.atan2(leadTargetY - shoulder.y, targetX - shoulder.x),
         -Math.PI + 0.12,
         Math.PI - 0.12
       );
       this.player.aimAngle = angle;
-      const bowPos = this.player.getBowPos();
-      const mods = this.buffs.getModifiers();
       this.fireVolley({
         valid: true,
         angle,
-        speed: CONFIG.MAX_SPEED * mods.speedMult,
+        speed,
         powerRatio: 1,
-        bowPos,
+        bowPos: this.player.getBowPos(),
         points: [],
       });
     }
@@ -2910,11 +4120,31 @@
     getEffectiveAttack() {
       if (!this.player) return CONFIG.BASE_ARROW_DAMAGE;
       const mods = this.buffs.getModifiers();
-      const upgradeMult = 1 + this.player.attackUpgradeLevel * 0.12;
-      const furyPerStack = mods.comboFuryLevel > 0 ? 0.07 + mods.comboFuryLevel * 0.03 : 0;
+      const upgradeMult = Math.pow(1.25, this.player.attackUpgradeLevel);
+      const endlessMastery = this.endlessMode ? 1 + (this.endlessLevel - 1) * 0.16 : 1;
+      const titanBonus = 1 + mods.titanHeartLevel * 0.15;
+      const goldStacks = Math.floor(this.gold / 200);
+      const goldRushBonus = mods.goldRushLevel > 0 ? 1 + Math.min(2.0, goldStacks * 0.04 * mods.goldRushLevel) : 1;
+      const furyPerStack = mods.comboFuryLevel > 0 ? 0.12 + mods.comboFuryLevel * 0.06 : 0;
       const furyMult = 1 + this.player.comboFuryStacks * furyPerStack;
-      const surgeMult = this.player.attackSurgeTimer > 0 ? 1.35 : 1;
-      return CONFIG.BASE_ARROW_DAMAGE * upgradeMult * mods.damageMult * furyMult * surgeMult;
+      const aegisBonus =
+        this.player.shield > 0 && mods.aegisLevel > 0 ? 1 + 0.15 + mods.aegisLevel * 0.1 : 1;
+      const missingRatio = clamp(1 - this.player.hp / Math.max(1, this.player.maxHp), 0, 1);
+      const berserkBonus =
+        mods.berserkerLevel > 0 ? 1 + missingRatio * (0.45 + mods.berserkerLevel * 0.25) : 1;
+      const surgeMult = this.player.attackSurgeTimer > 0 ? 1.45 : 1;
+      return (
+        CONFIG.BASE_ARROW_DAMAGE *
+        upgradeMult *
+        endlessMastery *
+        titanBonus *
+        goldRushBonus *
+        mods.damageMult *
+        furyMult *
+        aegisBonus *
+        berserkBonus *
+        surgeMult
+      );
     }
 
     getAtkUpgradeCost() {
@@ -2937,7 +4167,7 @@
       const cost = 30;
       if (this.gold < cost) return;
       this.gold -= cost;
-      this.player.grantShield(35, CONFIG.SHIELD_DURATION);
+      this.player.grantShield(45, CONFIG.SHIELD_DURATION, this.buffs.getLevel("holyward"));
       this.audio.playShieldUp();
       this.refreshArmoryShop();
       this.updateHUD();
@@ -2948,9 +4178,9 @@
       const cost = 25;
       if (this.gold < cost) return;
       this.gold -= cost;
-      const healed = this.player.healPercent(0.25);
+      const healed = this.player.healPercent(0.3);
       this.audio.playHeal();
-      this.dom.wcHealNote.textContent = `Đã hồi +${healed} HP (25% Max HP)!`;
+      this.dom.wcHealNote.textContent = `Đã hồi +${healed} HP (30% Max HP)!`;
       this.refreshArmoryShop();
       this.updateHUD();
     }
@@ -2960,19 +4190,19 @@
       const atkCost = this.getAtkUpgradeCost();
       const shieldCost = 30;
       const healCost = 25;
-      const healAmt = Math.max(1, Math.round(this.player.maxHp * 0.25));
+      const healAmt = Math.max(1, Math.round(this.player.maxHp * 0.3));
 
       this.dom.wcGold.textContent = this.gold;
-      this.dom.shopAtkSub.textContent = `+12% ATK (Lv.${this.player.attackUpgradeLevel})`;
+      this.dom.shopAtkSub.textContent = `+25% ATK nhân dồn (Lv.${this.player.attackUpgradeLevel})`;
       this.dom.shopAtkCost.textContent = `🪙 ${atkCost}`;
       this.dom.btnUpAtk.disabled = this.gold < atkCost;
 
-      this.dom.shopShieldSub.textContent = `+35 Shield (${CONFIG.SHIELD_DURATION}s)`;
+      this.dom.shopShieldSub.textContent = `+45 Shield (${CONFIG.SHIELD_DURATION}s)`;
       this.dom.shopShieldCost.textContent = `🪙 ${shieldCost}`;
       this.dom.btnUpShield.disabled = this.gold < shieldCost;
 
       this.dom.shopHealSub.textContent =
-        this.player.hp >= this.player.maxHp ? "HP đã đầy" : `+${healAmt} HP`;
+        this.player.hp >= this.player.maxHp ? "HP đã đầy" : `+${healAmt} HP (30%)`;
       this.dom.shopHealCost.textContent = `🪙 ${healCost}`;
       this.dom.btnUpHeal.disabled = this.gold < healCost || this.player.hp >= this.player.maxHp;
     }
@@ -2993,12 +4223,39 @@
       if (e.button !== undefined && e.button !== 0) return;
 
       this.audio.unlock();
-      if (this.player.cooldownTimer > 0) return;
-
       const worldPt = this.renderer.screenToWorld(e.clientX, e.clientY);
 
-      // Start aiming either near player OR anywhere inside arena for smooth slingshot control
+      // Mouse: Press-and-shoot (bấm là bắn, không kéo thả)
+      if (e.pointerType !== "touch") {
+        this.mouseClient = { x: e.clientX, y: e.clientY };
+        this.mouseWorld = worldPt;
+        this.pointer.active = true;
+        this.pointer.isMouse = true;
+        this.pointer.id = e.pointerId;
+        this.pointer.currX = worldPt.x;
+        this.pointer.currY = worldPt.y;
+        this.pointer.holdTime = 0;
+        this.player.isDrawing = false;
+        this.player.drawRatio = 0;
+
+        if (this.player.cooldownTimer <= 0) {
+          this.fireByClick(worldPt.x, worldPt.y);
+        }
+        this.updateMouseAimPreview();
+
+        try {
+          this.canvas.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore if unsupported
+        }
+        return;
+      }
+
+      // Touch: Slingshot drag-to-aim or quick tap to shoot
+      if (this.player.cooldownTimer > 0) return;
+
       this.pointer.active = true;
+      this.pointer.isMouse = false;
       this.pointer.id = e.pointerId;
       this.pointer.startX = worldPt.x;
       this.pointer.startY = worldPt.y;
@@ -3017,11 +4274,24 @@
     }
 
     onPointerMove(e) {
-      if (!this.pointer.active || e.pointerId !== this.pointer.id) return;
       if (this.state !== GAME_STATE.PLAYING) {
-        this.cancelAim();
+        if (this.pointer.active) this.cancelAim();
         return;
       }
+
+      if (e.pointerType !== "touch") {
+        this.mouseClient = { x: e.clientX, y: e.clientY };
+        const worldPt = this.renderer.screenToWorld(e.clientX, e.clientY);
+        this.mouseWorld = worldPt;
+        if (this.pointer.active && this.pointer.isMouse && e.pointerId === this.pointer.id) {
+          this.pointer.currX = worldPt.x;
+          this.pointer.currY = worldPt.y;
+        }
+        this.updateMouseAimPreview();
+        return;
+      }
+
+      if (!this.pointer.active || this.pointer.isMouse || e.pointerId !== this.pointer.id) return;
       const worldPt = this.renderer.screenToWorld(e.clientX, e.clientY);
       this.pointer.currX = worldPt.x;
       this.pointer.currY = worldPt.y;
@@ -3030,19 +4300,115 @@
 
     onPointerUp(e) {
       if (!this.pointer.active || e.pointerId !== this.pointer.id) return;
-      this.recomputeAim();
 
+      if (this.pointer.isMouse) {
+        // Mouse already fired on press; releasing just stops hold-to-fire
+        this.cancelAim(false);
+        return;
+      }
+
+      this.recomputeAim();
       if (this.state === GAME_STATE.PLAYING && this.aimPreview && this.aimPreview.valid && this.player.cooldownTimer <= 0) {
         this.fireVolley(this.aimPreview);
       } else if (this.state === GAME_STATE.PLAYING && this.player.cooldownTimer <= 0) {
         const worldPt = this.renderer.screenToWorld(e.clientX, e.clientY);
-        this.fireAtPoint(worldPt.x, worldPt.y);
+        this.fireByClick(worldPt.x, worldPt.y);
       }
       this.cancelAim();
     }
 
+    getClickAimSolution(targetX, targetY) {
+      const shoulder = { x: this.player.x, y: this.player.y - 46 };
+      const mods = this.buffs.getModifiers();
+      const speed = CONFIG.MAX_SPEED * mods.speedMult;
+      const hasHoming = this.buffs.getLevel("homing") > 0;
+      const alive = this.enemies.filter((enemy) => !enemy.dead);
+
+      let angle;
+      let targetEnemy = null;
+      if (hasHoming && alive.length > 0) {
+        targetEnemy = alive.sort(
+          (a, b) =>
+            dist2(a.x, a.y - 36 * a.scale, targetX, targetY) -
+            dist2(b.x, b.y - 36 * b.scale, targetX, targetY)
+        )[0];
+        const rawTargetY = targetEnemy.y - 42 * targetEnemy.scale;
+        const estTime = Math.hypot(targetEnemy.x - shoulder.x, rawTargetY - shoulder.y) / speed;
+        const leadTargetY = rawTargetY - 0.35 * CONFIG.GRAVITY * estTime * estTime;
+        angle = clamp(
+          Math.atan2(leadTargetY - shoulder.y, targetEnemy.x - shoulder.x),
+          -Math.PI + 0.12,
+          Math.PI - 0.12
+        );
+      } else {
+        angle = Math.atan2(targetY - shoulder.y, targetX - shoulder.x);
+      }
+
+      return { angle, speed, mods, targetEnemy };
+    }
+
+    updateMouseAimPreview() {
+      if (!this.player || !this.mouseWorld || this.state !== GAME_STATE.PLAYING) return;
+      if (this.pointer.active && !this.pointer.isMouse) return;
+
+      const { angle, speed, targetEnemy } = this.getClickAimSolution(
+        this.mouseWorld.x,
+        this.mouseWorld.y
+      );
+      if (this.endlessMode && this.player.recoilTimer <= 0) {
+        const refX = targetEnemy ? targetEnemy.x : this.mouseWorld.x;
+        if (Math.abs(refX - this.player.x) > 4) {
+          this.player.facing = refX < this.player.x ? -1 : 1;
+        }
+      }
+      if (this.player.recoilTimer <= 0) {
+        this.player.aimAngle = angle;
+      }
+
+      const bowPos = this.player.getBowPos();
+      const vx = Math.cos(angle) * speed;
+      const vy = Math.sin(angle) * speed;
+      const points = [];
+      let sx = bowPos.x;
+      let sy = bowPos.y;
+      let svx = vx;
+      let svy = vy;
+      const simDt = 1 / 60;
+      for (let step = 1; step <= 42; step++) {
+        svy += CONFIG.GRAVITY * simDt;
+        sx += svx * simDt;
+        sy += svy * simDt;
+        if (step % 3 === 0) points.push({ x: sx, y: sy });
+        const worldRightEdge = this.endlessMode ? this.player.x + CONFIG.WORLD_W : CONFIG.WORLD_W;
+        if (sy > CONFIG.WORLD_H || sx > worldRightEdge) break;
+      }
+
+      this.aimPreview = {
+        valid: true,
+        isHover: true,
+        angle,
+        speed,
+        powerRatio: 1,
+        bowPos,
+        points,
+      };
+    }
+
+    fireByClick(targetX, targetY) {
+      const hasHoming = this.buffs.getLevel("homing") > 0;
+      const hasAliveEnemy = this.enemies.some((enemy) => !enemy.dead);
+      if (hasHoming && hasAliveEnemy) {
+        this.fireAtNearestEnemy(targetX, targetY);
+      } else {
+        this.fireAtPoint(targetX, targetY);
+      }
+    }
+
     fireAtPoint(targetX, targetY) {
-      const shoulder = { x: this.player.x + 4, y: this.player.y - 46 };
+      const shoulder = { x: this.player.x, y: this.player.y - 46 };
+      if (this.endlessMode && Math.abs(targetX - this.player.x) > 4) {
+        this.player.facing = targetX < this.player.x ? -1 : 1;
+      }
       const angle = Math.atan2(targetY - shoulder.y, targetX - shoulder.x);
       this.player.aimAngle = angle;
       const mods = this.buffs.getModifiers();
@@ -3056,10 +4422,13 @@
       });
     }
 
-    cancelAim() {
+    cancelAim(clearPreview = true) {
       this.pointer.active = false;
+      this.pointer.isMouse = false;
       this.pointer.id = null;
-      this.aimPreview = null;
+      if (clearPreview) {
+        this.aimPreview = null;
+      }
       if (this.player) {
         this.player.isDrawing = false;
         this.player.drawRatio = 0;
@@ -3134,12 +4503,21 @@
 
     fireVolley(preview) {
       const mods = this.buffs.getModifiers();
-      const count = mods.arrowCount;
-      const spreadStep = count === 2 ? 0.055 : 0.068;
+      this.shotCounter = (this.shotCounter || 0) + 1;
+      const isOverclockShot = mods.overclockLevel > 0 && this.shotCounter % 5 === 0;
+      const count = clamp(mods.arrowCount + (isOverclockShot ? 2 : 0), 1, 17);
+      const maxFan = Math.min(0.46, Math.max(0, count - 1) * 0.055);
+      const spreadStep = count > 1 ? maxFan / (count - 1) : 0;
       const volleyId = this.nextVolleyId++;
 
-      const baseDamage = this.getEffectiveAttack() * (0.55 + 0.45 * preview.powerRatio);
+      const overclockMult = isOverclockShot ? 1 + 0.8 + mods.overclockLevel * 0.35 : 1;
+      const baseDamage = this.getEffectiveAttack() * (0.55 + 0.45 * preview.powerRatio) * overclockMult;
       this.volleyOutcomes.set(volleyId, { remaining: count, hit: false });
+
+      if (isOverclockShot) {
+        this.spawnParticles(preview.bowPos.x, preview.bowPos.y, "#facc15", 14, 150);
+        this.spawnFloatingText(this.player.x, this.player.y - 84, "⚡ SIÊU PHÁT BẮN!", "#facc15", 15);
+      }
 
       for (let i = 0; i < count; i++) {
         const offsetIdx = i - (count - 1) * 0.5;
@@ -3157,13 +4535,42 @@
             mods,
             volleyId,
             endlessMode: this.endlessMode,
+            forceCrit: isOverclockShot,
           })
         );
       }
 
+      // Phantom Barrage buff: chance to summon bonus spectral high-arc arrows
+      if (
+        mods.phantomLevel > 0 &&
+        Math.random() < Math.min(0.85, 0.2 + mods.phantomLevel * 0.12)
+      ) {
+        const phantomCount = 1 + Math.floor(mods.phantomLevel / 3);
+        for (let p = 0; p < phantomCount; p++) {
+          const arcSpread = (p - (phantomCount - 1) * 0.5) * 0.12 - 0.14;
+          const pAngle = preview.angle + arcSpread;
+          this.arrows.push(
+            new Arrow({
+              x: preview.bowPos.x,
+              y: preview.bowPos.y - 12,
+              vx: Math.cos(pAngle) * preview.speed * 1.04,
+              vy: Math.sin(pAngle) * preview.speed * 1.04,
+              damage: baseDamage * 0.78,
+              mods,
+              volleyId: undefined,
+              endlessMode: this.endlessMode,
+              forceCrit: isOverclockShot,
+            })
+          );
+        }
+        this.spawnParticles(preview.bowPos.x, preview.bowPos.y - 8, "#c084fc", 7, 110);
+      }
+
+      const chillFactor = this.player.chillTimer > 0 ? 0.85 : 1;
       this.player.recoilTimer = 0.14;
       this.player.cooldownTimer =
-        CONFIG.SHOT_COOLDOWN / Math.max(1, mods.drawRateMult * mods.fireRateMult * 0.85);
+        CONFIG.SHOT_COOLDOWN /
+        Math.max(0.7, (mods.drawRateMult * mods.fireRateMult + mods.guardianLevel * 0.12) * 0.85 * chillFactor);
       this.spawnParticles(preview.bowPos.x, preview.bowPos.y, "#fde68a", 5, 85);
       this.score.registerShot(count);
       this.storage.recordArrow(count);
@@ -3205,7 +4612,7 @@
           mods: this.buffs.getModifiers(),
           aimPreview: this.state === GAME_STATE.PLAYING ? this.aimPreview : null,
           dragInfo:
-            this.state === GAME_STATE.PLAYING && this.pointer.active
+            this.state === GAME_STATE.PLAYING && this.pointer.active && !this.pointer.isMouse
               ? {
                   startX: this.pointer.startX,
                   startY: this.pointer.startY,
@@ -3224,9 +4631,16 @@
         this.waveTimer += dt;
       }
 
-      if (this.pointer.active) {
+      if (this.mouseClient) {
+        this.mouseWorld = this.renderer.screenToWorld(this.mouseClient.x, this.mouseClient.y);
+      }
+
+      if (this.pointer.active && !this.pointer.isMouse) {
         this.pointer.holdTime += dt;
         this.recomputeAim();
+      } else if (this.pointer.active && this.pointer.isMouse && this.mouseWorld) {
+        this.pointer.currX = this.mouseWorld.x;
+        this.pointer.currY = this.mouseWorld.y;
       }
 
       if (this.shake > 0) {
@@ -3234,15 +4648,98 @@
       }
 
       this.player.update(dt);
+      if (this.player.vortexTimer > 0) {
+        const pull = this.player.vortexDir * 85 * dt;
+        if (this.endlessMode) {
+          this.player.x = Math.max(20, this.player.x + pull);
+        } else {
+          const playerPlat = this.platforms.find((p) => p.kind === "player");
+          if (playerPlat) {
+            this.player.x = clamp(this.player.x + pull, playerPlat.x + 18, playerPlat.x + playerPlat.w - 18);
+          }
+        }
+      }
       if (this.endlessMode) this.updateEndlessPlayer(dt);
+
+      if (
+        this.pointer.active &&
+        this.pointer.isMouse &&
+        this.player.cooldownTimer <= 0 &&
+        !this.waveTransitionLock
+      ) {
+        this.fireByClick(this.pointer.currX, this.pointer.currY);
+      }
+
+      if (this.mouseWorld && (!this.pointer.active || this.pointer.isMouse)) {
+        this.updateMouseAimPreview();
+      }
+
+      if (this.starfallCd > 0) this.starfallCd = Math.max(0, this.starfallCd - dt);
+
+      const activeMods = this.buffs.getModifiers();
+      if (activeMods.guardianLevel > 0) {
+        this.guardianRegenAcc += dt;
+        if (this.guardianRegenAcc >= 3.0) {
+          this.guardianRegenAcc = 0;
+          const maxGuardShield = 45 + activeMods.guardianLevel * 35;
+          if (this.player.shield < maxGuardShield) {
+            const gain = Math.min(maxGuardShield - this.player.shield, 4 + activeMods.guardianLevel * 3);
+            const actualGain = this.player.grantShield(gain, CONFIG.SHIELD_DURATION, activeMods.holyWardLevel);
+            this.spawnParticles(this.player.x, this.player.y - 36, "#60a5fa", 7, 95);
+            this.spawnFloatingText(this.player.x, this.player.y - 90, `🛡️ +${actualGain}`, "#60a5fa", 12);
+          }
+        }
+      }
+
+      if (activeMods.titanHeartLevel > 0 && this.player.hp < this.player.maxHp) {
+        this.player.titanRegenAcc += dt;
+        if (this.player.titanRegenAcc >= 5.0) {
+          this.player.titanRegenAcc -= 5.0;
+          const healed = this.player.healPercent(0.02 + activeMods.titanHeartLevel * 0.01);
+          if (healed > 0) {
+            this.spawnParticles(this.player.x, this.player.y - 36, "#f43f5e", 8, 110);
+            this.spawnFloatingText(this.player.x, this.player.y - 82, `❤️‍🔥 +${healed}`, "#fb7185", 13);
+          }
+        }
+      }
+
+      // Flame Weapon DoT burning on player (non-lethal or full damage reduced by DR/shield)
+      if (this.player.burnTimer > 0) {
+        this.player.burnTimer = Math.max(0, this.player.burnTimer - dt);
+        this.player.burnTickAcc += dt;
+        if (this.player.burnTickAcc >= 0.8) {
+          this.player.burnTickAcc -= 0.8;
+          this.applyDamageToPlayer(4, "🔥 CHÁY");
+        }
+      }
 
       // Update enemies
       const enemyCallbacks = {
         onDodge: (enemy) => {
-          this.spawnParticles(enemy.x, enemy.y - 34, "#22d3ee", 10, 140);
-          this.spawnFloatingText(enemy.x, enemy.y - 76, "DODGE!", "#22d3ee", 13);
+          const isShadow = enemy.buffSet && enemy.buffSet.has("shadow_cloak");
+          this.spawnParticles(enemy.x, enemy.y - 34, isShadow ? "#a78bfa" : "#22d3ee", 10, 140);
+          this.spawnFloatingText(
+            enemy.x,
+            enemy.y - 76,
+            isShadow ? "🌑 ẢO ẢNH!" : "DODGE!",
+            isShadow ? "#c4b5fd" : "#22d3ee",
+            13
+          );
+        },
+        onOvercharge: (enemy) => {
+          this.shockwaves.push({
+            x: enemy.x,
+            y: enemy.y - 36 * enemy.scale,
+            radius: 110 * enemy.scale,
+            age: 0,
+            maxAge: 0.35,
+            color: "#facc15",
+          });
+          this.spawnParticles(enemy.x, enemy.y - 36 * enemy.scale, "#facc15", 18, 190);
+          this.spawnFloatingText(enemy.x, enemy.y - 96 * enemy.scale, "⚡ QUÁ TẢI!", "#fde047", 15);
         },
         onEnemyFire: (enemy, player) => this.spawnEnemyProjectile(enemy, player),
+        onMeleeAttack: (enemy, player) => this.handleEnemyMeleeAttack(enemy, player),
         onStatusDamage: (enemy, dmg, color, kind) => {
           if (enemy.dead) return;
           this.applyDamageToEnemy(enemy, dmg, {
@@ -3253,10 +4750,18 @@
             fromStatus: true,
           });
         },
+        onBossEnrage: (boss) => this.handleBossEnrage(boss),
+        onBossShieldRegen: (boss) => {
+          this.audio.playArmorClang();
+          this.spawnParticles(boss.x, boss.y - 42, "#fde047", 20, 190);
+          this.spawnFloatingText(boss.x, boss.y - 110, "🛡️ HỒI KHIÊN!", "#fde047", 15);
+        },
+        onBossSkill: (boss, skill, player) => this.handleBossSkill(boss, skill, player),
       };
 
+      const terrainRef = this.endlessMode ? this.terrainManager : null;
       for (let i = 0; i < this.enemies.length; i++) {
-        this.enemies[i].update(dt, this.player, this.arrows, enemyCallbacks);
+        this.enemies[i].update(dt, this.player, this.arrows, enemyCallbacks, terrainRef);
       }
 
       // Spawn & update Supply Orbs in sky (Wave 2+)
@@ -3288,10 +4793,35 @@
         }
       }
 
-      // Update enemy projectiles & check collisions with player/world
+      // Update enemy projectiles (including mid-air split orbs) & check collisions with player/world
       for (let i = 0; i < this.enemyProjectiles.length; i++) {
         const proj = this.enemyProjectiles[i];
         proj.update(dt);
+        if (!proj.remove && proj.kind === "split_orb" && !proj.hasSplit && proj.age >= proj.splitTime) {
+          proj.hasSplit = true;
+          proj.remove = true;
+          this.spawnParticles(proj.x, proj.y, "#ec4899", 12, 160);
+          [-1, 1].forEach((s) => {
+            const child = new EnemyProjectile({
+              x: proj.x,
+              y: proj.y,
+              vx: proj.vx + s * 65,
+              vy: proj.vy - 90 + s * 45,
+              damage: Math.max(8, Math.round(proj.damage * 0.72)),
+              color: "#fbcfe8",
+              radius: 5,
+              kind: "arrow",
+              endlessMode: proj.endlessMode,
+            });
+            child.ownerId = proj.ownerId;
+            child.chillOnHit = proj.chillOnHit;
+            child.flameOnHit = proj.flameOnHit;
+            child.heavyImpact = proj.heavyImpact;
+            child.gravityShot = proj.gravityShot;
+            this.enemyProjectiles.push(child);
+          });
+          continue;
+        }
         if (!proj.remove) {
           this.handleEnemyProjectileCollisions(proj);
         }
@@ -3327,9 +4857,9 @@
         this.volleyOutcomes.delete(volleyId);
         if (this.buffs.getLevel("combofury") > 0) {
           if (outcome.hit) {
-            this.player.comboFuryStacks = Math.min(5, this.player.comboFuryStacks + 1);
+            this.player.comboFuryStacks = Math.min(8, this.player.comboFuryStacks + 1);
           } else {
-            this.player.comboFuryStacks = 0;
+            this.player.comboFuryStacks = Math.max(0, this.player.comboFuryStacks - 2);
           }
         }
       }
@@ -3362,7 +4892,7 @@
         const obs = this.obstacles[i];
         const t = CollisionSystem.segmentIntersectsRect(x1, y1, x2, y2, obs.x, obs.y, obs.w, obs.h);
         if (t !== null && (!earliestEnv || t < earliestEnv.t)) {
-          earliestEnv = { t, kind: "obstacle" };
+          earliestEnv = { t, kind: "obstacle", rect: obs };
         }
       }
 
@@ -3370,7 +4900,7 @@
         const plat = this.platforms[i];
         const t = CollisionSystem.segmentIntersectsRect(x1, y1, x2, y2, plat.x, plat.y, plat.w, plat.h);
         if (t !== null && (!earliestEnv || t < earliestEnv.t)) {
-          earliestEnv = { t, kind: "platform" };
+          earliestEnv = { t, kind: "platform", rect: plat };
         }
       }
 
@@ -3430,16 +4960,42 @@
         if (arrow.remainingPierces > 0) {
           arrow.remainingPierces -= 1;
           arrow.pierceIndex += 1;
-          arrow.damage *= 0.75;
+          arrow.damage *= 1.12;
+          if (!earliestEnv) return;
         } else {
           arrow.remove = true;
+          return;
         }
-        return;
       }
 
       if (earliestEnv) {
         const hitX = lerp(x1, x2, earliestEnv.t);
         const hitY = lerp(y1, y2, earliestEnv.t);
+        if (arrow.remainingRicochets > 0) {
+          arrow.remainingRicochets -= 1;
+          arrow.hitIds.clear();
+          arrow.damage *= 1.15;
+          const r = earliestEnv.rect;
+          const fromSide =
+            r &&
+            (Math.abs(hitX - r.x) < 9 || Math.abs(hitX - (r.x + r.w)) < 9) &&
+            hitY > r.y + 4 &&
+            hitY < r.y + r.h - 4;
+          if (fromSide) {
+            arrow.vx = -arrow.vx * 0.88;
+            arrow.x = hitX + (arrow.vx > 0 ? 5 : -5);
+            arrow.y = hitY;
+          } else {
+            arrow.vy = -Math.max(200, Math.abs(arrow.vy) * 0.84);
+            arrow.x = hitX;
+            arrow.y = hitY - 4;
+          }
+          arrow.prevX = arrow.x;
+          arrow.prevY = arrow.y;
+          arrow.angle = Math.atan2(arrow.vy, arrow.vx);
+          this.spawnImpactEffect(hitX, hitY, "#38bdf8");
+          return;
+        }
         arrow.x = hitX;
         arrow.y = hitY;
         arrow.stuck = true;
@@ -3448,21 +5004,99 @@
           this.triggerExplosion(hitX, hitY, arrow.mods.explosiveLevel, arrow.volleyId);
           arrow.remove = true;
         }
+        return;
+      }
+
+      // Safety guard: never allow arrows to travel below endless terrain surface
+      if (this.endlessMode) {
+        const surfY = this.terrainManager.surfaceAt(arrow.x);
+        if (arrow.y >= surfY) {
+          if (arrow.remainingRicochets > 0) {
+            arrow.remainingRicochets -= 1;
+            arrow.hitIds.clear();
+            arrow.damage *= 1.15;
+            arrow.vy = -Math.max(220, Math.abs(arrow.vy) * 0.84);
+            arrow.y = surfY - 4;
+            arrow.prevX = arrow.x;
+            arrow.prevY = arrow.y;
+            arrow.angle = Math.atan2(arrow.vy, arrow.vx);
+            this.spawnImpactEffect(arrow.x, surfY, "#38bdf8");
+            return;
+          }
+          arrow.y = surfY;
+          arrow.stuck = true;
+          this.spawnImpactEffect(arrow.x, surfY, "#cbd5e1");
+          if (arrow.mods.explosiveLevel > 0) {
+            this.triggerExplosion(arrow.x, surfY, arrow.mods.explosiveLevel, arrow.volleyId);
+            arrow.remove = true;
+          }
+        }
       }
     }
 
     resolveEnemyHit(arrow, enemy, hitX, hitY, isHeadshot) {
       const mods = arrow.mods;
-      const isCrit = Math.random() < mods.critChance;
+      const isCrit = Boolean(arrow.forceCrit) || Math.random() < mods.critChance;
+      const distance = Math.hypot(hitX - arrow.startX, hitY - arrow.startY);
+      const effectiveAtk = this.getEffectiveAttack();
+
       let dmg = arrow.damage;
-      if (isHeadshot) dmg *= CONFIG.HEADSHOT_MULT;
+      if (mods.homingLevel > 0) {
+        dmg *= 1 + mods.homingLevel * 0.15;
+      }
+      if (mods.longRangeLevel > 0) {
+        const rangeRatio = clamp(distance / 800, 0, 1);
+        dmg *= 1 + rangeRatio * (0.18 + mods.longRangeLevel * 0.12);
+      }
+      if (mods.sniperStanceLevel > 0) {
+        const sniperRatio = clamp(distance / 850, 0, 1);
+        dmg *= 1 + sniperRatio * (0.35 + mods.sniperStanceLevel * 0.18);
+      }
+
+      // Elemental upfront burst scales directly with % Effective ATK
+      if (mods.fireLevel > 0) dmg += effectiveAtk * (0.3 + mods.fireLevel * 0.2);
+      if (mods.iceLevel > 0) dmg += effectiveAtk * (0.24 + mods.iceLevel * 0.14);
+
+      if (isHeadshot) {
+        dmg *= CONFIG.HEADSHOT_MULT;
+        if (mods.headhunterLevel > 0) {
+          dmg *= 1 + mods.headhunterLevel * 0.35;
+        }
+      }
       if (isCrit) dmg *= mods.critMult;
 
-      // Elemental upfront bonus
-      if (mods.fireLevel > 0) dmg += 10 + mods.fireLevel * 6;
-      if (mods.iceLevel > 0) dmg += 8 + mods.iceLevel * 4;
+      // Sunder Arrow: shreds permanent armor and boosts damage against armored or shielded foes
+      if (mods.sunderLevel > 0) {
+        if (enemy.armor > 0 || enemy.eliteShield > 0) {
+          dmg *= 1 + 0.45 + mods.sunderLevel * 0.25;
+        }
+        if (enemy.armor > 0) {
+          enemy.armor = Math.max(0, enemy.armor - 0.15);
+        }
+      }
 
-      const distance = Math.hypot(hitX - arrow.startX, hitY - arrow.startY);
+      // Reaper's Mark: scales with target's missing HP
+      if (mods.reaperLevel > 0) {
+        const missing = clamp(1 - enemy.hp / Math.max(1, enemy.maxHp), 0, 1);
+        const capBonus = enemy.isBossEntity()
+          ? 0.15 + mods.reaperLevel * 0.08
+          : 0.2 + mods.reaperLevel * 0.12;
+        dmg *= 1 + missing * capBonus;
+        if (enemy.isBossEntity() && enemy.hp <= enemy.maxHp * 0.2) {
+          dmg *= 1.5;
+        }
+      }
+
+      // Ice Shatter / Fragile amplification on chilled/frozen targets
+      if (enemy.chill && enemy.chill.fragileBonus > 0) {
+        dmg *= 1 + enemy.chill.fragileBonus;
+      }
+
+      // Bloodlust Execution bonus against wounded targets (< 45% HP)
+      if (mods.lifestealLevel > 0 && enemy.hp <= enemy.maxHp * 0.45) {
+        dmg *= 1 + 0.2 + mods.lifestealLevel * 0.12;
+      }
+
       const hasBuffs =
         mods.fireLevel + mods.iceLevel + mods.poisonLevel + mods.explosiveLevel + mods.pierceCount > 0;
 
@@ -3481,30 +5115,51 @@
         this.audio.playArmorClang();
       }
 
-      // Apply elemental statuses BEFORE checking death/explosive
+      // Apply elemental statuses BEFORE checking death/explosive (scales with % ATK & % Enemy Max HP, with Boss resilience)
+      const isBossTarget = enemy.isBossEntity();
       if (mods.fireLevel > 0) {
-        enemy.burn = { dps: 8 + mods.fireLevel * 5, timer: 3.2, tickAcc: 0 };
+        const fireAtkDps = effectiveAtk * (0.25 + mods.fireLevel * 0.15);
+        const rawFireHpDps = enemy.maxHp * (0.012 + mods.fireLevel * 0.006);
+        const fireHpDps = isBossTarget
+          ? Math.min(rawFireHpDps, enemy.maxHp * 0.008, effectiveAtk * 3.5)
+          : rawFireHpDps;
+        enemy.burn = { dps: fireAtkDps + fireHpDps, timer: 3.5, tickAcc: 0 };
         this.audio.playElemental("fire");
         this.spawnParticles(hitX, hitY, "#fb923c", 10, 150);
       }
       if (mods.iceLevel > 0) {
-        const slow = clamp(0.3 + mods.iceLevel * 0.09, 0.3, 0.84);
-        enemy.chill = { slow, timer: 3.4 };
-        if (mods.iceLevel >= 3 && Math.random() < Math.min(0.65, 0.2 + mods.iceLevel * 0.08)) {
-          enemy.frozenTimer = 1.6;
+        const rawSlow = clamp(0.35 + mods.iceLevel * 0.1, 0.35, 0.85);
+        const slow = isBossTarget ? Math.min(0.45, rawSlow) : rawSlow;
+        const fragileBonus = 0.15 + mods.iceLevel * 0.1;
+        const ironBodyMult = enemy.buffSet && enemy.buffSet.has("iron_body") ? 0.4 : 1;
+        enemy.chill = { slow, fragileBonus, timer: 3.8 * ironBodyMult };
+        if (
+          enemy.freezeImmunityTimer <= 0 &&
+          Math.random() < Math.min(0.75, 0.22 + mods.iceLevel * 0.1)
+        ) {
+          enemy.frozenTimer = (isBossTarget ? 0.55 : 1.8) * ironBodyMult;
+          if (isBossTarget) enemy.freezeImmunityTimer = 4.2;
           this.spawnFloatingText(enemy.x, enemy.y - 84, "FROZEN!", "#7dd3fc", 13);
         }
         this.audio.playElemental("ice");
         this.spawnParticles(hitX, hitY, "#7dd3fc", 10, 140);
       }
       if (mods.poisonLevel > 0) {
-        const addDps = 7 + mods.poisonLevel * 5;
+        const poisonAtkDps = effectiveAtk * (0.2 + mods.poisonLevel * 0.12);
+        const rawPoisonHpDps = enemy.maxHp * (0.008 + mods.poisonLevel * 0.0045);
+        const poisonHpDps = isBossTarget
+          ? Math.min(rawPoisonHpDps, enemy.maxHp * 0.006, effectiveAtk * 2.5)
+          : rawPoisonHpDps;
+        const addDps = poisonAtkDps + poisonHpDps;
+        const maxStacks = isBossTarget ? 5 : 8;
         if (enemy.poison) {
-          enemy.poison.dps = Math.min(addDps * 2.5, enemy.poison.dps + addDps * 0.65);
-          enemy.poison.timer = 4.0;
+          enemy.poison.stacks = Math.min(maxStacks, (enemy.poison.stacks || 1) + 1);
+          enemy.poison.dps = Math.min(addDps * maxStacks, enemy.poison.dps + addDps * 0.85);
+          enemy.poison.timer = 4.5;
         } else {
-          enemy.poison = { dps: addDps, timer: 4.0, tickAcc: 0 };
+          enemy.poison = { dps: addDps, stacks: 1, timer: 4.5, tickAcc: 0 };
         }
+        enemy.armor = Math.max(0, enemy.armor - (isBossTarget ? 0.02 : 0.08));
         this.audio.playElemental("poison");
         this.spawnParticles(hitX, hitY, "#4ade80", 9, 130);
       }
@@ -3517,14 +5172,21 @@
         isHeadshot ? 18 : 10,
         isHeadshot ? 210 : 140
       );
-      this.spawnImpactEffect(hitX, hitY, isHeadshot ? "#fbbf24" : isCrit ? "#fb7185" : "#f8fafc", isHeadshot || isCrit);
+      this.spawnImpactEffect(
+        hitX,
+        hitY,
+        isHeadshot ? "#fbbf24" : isCrit ? "#fb7185" : "#f8fafc",
+        isHeadshot || isCrit
+      );
       if (isHeadshot || isCrit) {
         this.shake = Math.max(this.shake, isHeadshot ? 6.5 : 4.5);
       }
 
-      this.applyDamageToEnemy(enemy, Math.round(dmg), {
+      const finalHitDamage = Math.round(dmg);
+      this.applyDamageToEnemy(enemy, finalHitDamage, {
         isHeadshot,
         isCrit,
+        isOverCrit: isCrit && mods.overCrit,
         bypassArmor: isCrit || mods.pierceCount > 0,
         volleyId: arrow.volleyId,
         color: isHeadshot ? "#fbbf24" : isCrit ? "#fb7185" : "#f8fafc",
@@ -3535,31 +5197,209 @@
         this.spawnFloatingText(hitX, hitY - 24 - idx * 20, p.text, p.color, 13);
       });
 
-      // Explosive AoE
+      // Berserker Battle Fury low-HP lifesteal on arrow hit
+      if (mods.berserkerLevel > 0 && this.player.hp <= this.player.maxHp * 0.45) {
+        const healed = this.player.healPercent(0.015 + mods.berserkerLevel * 0.01);
+        if (healed > 0) {
+          this.spawnParticles(this.player.x, this.player.y - 36, "#fb7185", 6, 100);
+          this.spawnFloatingText(this.player.x, this.player.y - 78, `+${healed} HP`, "#fb7185", 12);
+        }
+      }
+
+      // Chain Lightning arcs across nearby enemies
+      if (mods.chainLightningLevel > 0) {
+        const chainTargets = this.enemies
+          .filter((e) => !e.dead && e.id !== enemy.id && Math.hypot(e.x - hitX, e.y - 36 * e.scale - hitY) <= 380)
+          .sort(
+            (a, b) =>
+              Math.hypot(a.x - hitX, a.y - 36 * a.scale - hitY) -
+              Math.hypot(b.x - hitX, b.y - 36 * b.scale - hitY)
+          )
+          .slice(0, 1 + mods.chainLightningLevel);
+        const arcDmg = Math.max(1, Math.round(finalHitDamage * (0.35 + mods.chainLightningLevel * 0.14)));
+        chainTargets.forEach((target) => {
+          const tx = target.x;
+          const ty = target.y - 36 * target.scale;
+          for (let s = 1; s <= 4; s++) {
+            this.spawnParticles(lerp(hitX, tx, s / 5), lerp(hitY, ty, s / 5), "#60a5fa", 2, 65);
+          }
+          this.applyDamageToEnemy(target, arcDmg, {
+            isHeadshot: false,
+            isCrit: false,
+            isAoe: true,
+            bypassArmor: true,
+            volleyId: arrow.volleyId,
+            color: "#60a5fa",
+          });
+        });
+      }
+
+      // Shockwave buff: seismic impact stun & AoE knockback
+      if (mods.shockwaveLevel > 0) {
+        const swDmg = Math.max(1, Math.round(effectiveAtk * (0.45 + mods.shockwaveLevel * 0.2)));
+        this.shockwaves.push({ x: hitX, y: hitY, radius: 145, age: 0, maxAge: 0.3, color: "#fb923c" });
+        if (!enemy.dead) {
+          enemy.isCharging = false;
+          enemy.aimCharge = 0;
+          enemy.attackCooldown += 0.4;
+          if (this.endlessMode) enemy.x += (enemy.x >= this.player.x ? 1 : -1) * 18;
+        }
+        this.enemies.forEach((e) => {
+          if (!e.dead && Math.hypot(e.x - hitX, e.y - 36 * e.scale - hitY) <= 145) {
+            this.applyDamageToEnemy(e, swDmg, {
+              isHeadshot: false,
+              isCrit: false,
+              isAoe: true,
+              bypassArmor: true,
+              volleyId: arrow.volleyId,
+              color: "#fb923c",
+            });
+          }
+        });
+      }
+
+      // Frost Nova buff: triggers every 4 hits
+      if (mods.frostNovaLevel > 0) {
+        this.frostNovaHitCount = (this.frostNovaHitCount || 0) + 1;
+        if (this.frostNovaHitCount >= 4) {
+          this.frostNovaHitCount = 0;
+          this.triggerFrostNova(hitX, hitY, mods.frostNovaLevel, arrow.volleyId);
+        }
+      }
+
+      // MultiCrit Resonance Arrow: spawn bonus homing bolt on crit hits
+      if (isCrit && mods.multiCritLevel > 0 && !arrow.isBonusCritArrow) {
+        const nextTarget = this.enemies
+          .filter((e) => !e.dead && e.id !== enemy.id)
+          .sort((a, b) => Math.hypot(a.x - hitX, a.y - hitY) - Math.hypot(b.x - hitX, b.y - hitY))[0];
+        if (nextTarget) {
+          const dxN = nextTarget.x - hitX;
+          const dyN = nextTarget.y - 36 * nextTarget.scale - hitY;
+          const tN = clamp(Math.hypot(dxN, dyN) / 920, 0.2, 0.85);
+          this.arrows.push(
+            new Arrow({
+              x: hitX,
+              y: hitY,
+              vx: dxN / tN,
+              vy: (dyN - 0.5 * CONFIG.GRAVITY * tN * tN) / tN,
+              damage: Math.round(effectiveAtk * (0.6 + mods.multiCritLevel * 0.2)),
+              mods,
+              volleyId: arrow.volleyId,
+              endlessMode: this.endlessMode,
+              isBonusCritArrow: true,
+            })
+          );
+          this.spawnParticles(hitX, hitY, "#c084fc", 9, 150);
+        }
+      }
+
+      // Explosive AoE scales directly with arrow hit damage (including Power Shot & Crits!)
       if (mods.explosiveLevel > 0) {
-        this.triggerExplosion(hitX, hitY, mods.explosiveLevel, arrow.volleyId, enemy.id);
+        this.triggerExplosion(hitX, hitY, mods.explosiveLevel, arrow.volleyId, enemy.id, finalHitDamage);
+      }
+
+      // Starfall buff: calls a falling meteor onto the target area
+      if (
+        mods.starfallLevel > 0 &&
+        this.starfallCd <= 0 &&
+        Math.random() < Math.min(0.85, 0.3 + mods.starfallLevel * 0.1)
+      ) {
+        this.starfallCd = 0.65;
+        const sfX = enemy.x;
+        const sfY = enemy.y - 36 * enemy.scale;
+        const sfDmg = Math.max(1, Math.round(effectiveAtk * (0.65 + mods.starfallLevel * 0.25)));
+        this.shockwaves.push({ x: sfX, y: sfY, radius: 115, age: 0, maxAge: 0.35, color: "#f97316" });
+        this.spawnParticles(sfX, sfY - 35, "#fb923c", 20, 220);
+        this.spawnFloatingText(sfX, sfY - 62, "☄️ STARFALL!", "#fdba74", 14);
+        for (let i = 0; i < this.enemies.length; i++) {
+          const e = this.enemies[i];
+          if (!e.dead && Math.hypot(e.x - sfX, e.y - 35 * e.scale - sfY) <= 115) {
+            this.applyDamageToEnemy(e, sfDmg, {
+              isHeadshot: false,
+              isCrit: false,
+              isAoe: true,
+              bypassArmor: true,
+              volleyId: arrow.volleyId,
+              color: "#f97316",
+            });
+          }
+        }
+      }
+
+      // Reaper's Mark instant execute against wounded non-Boss mobs
+      if (
+        !enemy.dead &&
+        mods.reaperLevel > 0 &&
+        !enemy.isBossEntity() &&
+        enemy.hp > 0 &&
+        enemy.hp / Math.max(1, enemy.maxHp) <= Math.min(0.28, 0.12 + mods.reaperLevel * 0.03)
+      ) {
+        this.spawnFloatingText(enemy.x, enemy.y - 84 * enemy.scale, "🗡️ EXECUTE!", "#ef4444", 15);
+        this.applyDamageToEnemy(enemy, enemy.hp + 999, {
+          isHeadshot,
+          isCrit: true,
+          bypassArmor: true,
+          volleyId: arrow.volleyId,
+          color: "#ef4444",
+        });
       }
     }
 
-    triggerExplosion(cx, cy, level, volleyId, directEnemyId = null) {
-      const radius = Math.min(220, 65 + level * 16);
-      const splashDmg = Math.round((24 + level * 12) * this.buffs.getModifiers().damageMult);
+    triggerFrostNova(cx, cy, level, volleyId = undefined) {
+      const novaDmg = Math.max(1, Math.round(this.getEffectiveAttack() * (0.75 + level * 0.3)));
+      this.shockwaves.push({ x: cx, y: cy, radius: 280, age: 0, maxAge: 0.4, color: "#7dd3fc" });
+      this.spawnParticles(cx, cy, "#7dd3fc", 26, 220);
+      this.spawnFloatingText(cx, cy - 54, "🧊 FROST NOVA!", "#7dd3fc", 15);
+      this.audio.playElemental("ice");
+      for (let i = 0; i < this.enemies.length; i++) {
+        const e = this.enemies[i];
+        if (!e.dead && Math.hypot(e.x - cx, e.y - 36 * e.scale - cy) <= 280) {
+          if (!e.isBossEntity()) e.frozenTimer = Math.max(e.frozenTimer, 1.6);
+          this.applyDamageToEnemy(e, novaDmg, {
+            isHeadshot: false,
+            isCrit: false,
+            isAoe: true,
+            bypassArmor: true,
+            volleyId,
+            color: "#7dd3fc",
+          });
+        }
+      }
+    }
+
+    triggerExplosion(cx, cy, level, volleyId, directEnemyId = null, baseHitDamage = null) {
+      const radius = Math.min(260, 75 + level * 22);
+      const refDamage = baseHitDamage !== null ? baseHitDamage : this.getEffectiveAttack();
+      const splashMult = 0.7 + level * 0.25;
+      const splashDmg = Math.round(refDamage * splashMult);
 
       this.shockwaves.push({ x: cx, y: cy, radius, age: 0, maxAge: 0.34, color: "#f97316" });
-      this.spawnParticles(cx, cy, "#fb923c", 22, 240);
-      this.spawnParticles(cx, cy, "#fde047", 10, 170);
+      this.spawnParticles(cx, cy, "#fb923c", 24, 250);
+      this.spawnParticles(cx, cy, "#fde047", 12, 180);
       this.shake = Math.max(this.shake, 9);
       this.audio.playExplosion();
 
       for (let i = 0; i < this.enemies.length; i++) {
         const e = this.enemies[i];
-        if (e.dead || e.id === directEnemyId) continue;
+        if (e.dead) continue;
         const d = Math.hypot(e.x - cx, e.y - 35 * e.scale - cy);
-        if (d <= radius) {
-          const falloff = 1 - (d / radius) * 0.4;
+        if (e.id === directEnemyId) {
+          // Direct target also takes secondary blast shockwave
+          const directBlast = Math.round(refDamage * (0.25 + level * 0.1));
+          this.applyDamageToEnemy(e, directBlast, {
+            isHeadshot: false,
+            isCrit: false,
+            isAoe: true,
+            bypassArmor: true,
+            volleyId,
+            color: "#fb923c",
+          });
+        } else if (d <= radius) {
+          const falloff = 1 - (d / radius) * 0.35;
           this.applyDamageToEnemy(e, Math.round(splashDmg * falloff), {
             isHeadshot: false,
             isCrit: false,
+            isAoe: true,
             bypassArmor: true,
             volleyId,
             color: "#fb923c",
@@ -3572,6 +5412,12 @@
       if (enemy.dead) return; // Anti-double-count guard
 
       let dmg = rawDmg;
+      if (opts.fromStatus && enemy.buffSet && enemy.buffSet.has("iron_body")) {
+        dmg = Math.max(1, Math.round(dmg * 0.5));
+      }
+      if (opts.isAoe && enemy.buffSet && enemy.buffSet.has("arcane_ward")) {
+        dmg = Math.max(1, Math.round(dmg * 0.65));
+      }
       if (enemy.eliteShield > 0 && !opts.fromStatus) {
         enemy.eliteShield -= 1;
         dmg = Math.max(1, Math.round(dmg * 0.45));
@@ -3585,7 +5431,7 @@
       enemy.hp = Math.max(0, enemy.hp - dmg);
       enemy.hurtTimer = 0.16;
 
-      const label = opts.isCrit && !opts.fromStatus ? `${dmg}!` : `${dmg}`;
+      const label = opts.isCrit && !opts.fromStatus ? `${dmg}${opts.isOverCrit ? "!!" : "!"}` : `${dmg}`;
       this.spawnFloatingText(
         enemy.x + randRange(-10, 10),
         enemy.y - 52 * enemy.scale,
@@ -3602,22 +5448,56 @@
         this.storage.recordKill();
         this.spawnImpactEffect(enemy.x, enemy.y - 35, enemy.color, true);
         this.spawnParticles(enemy.x, enemy.y - 35, enemy.color, 18, 190);
-        if (this.endlessMode) this.addEndlessExperience(enemy);
-
-        // Award Gold for Armory upgrades
-        const goldGain = Math.round(12 + enemy.scoreValue * 0.08);
-        this.gold += goldGain;
+        if (this.endlessMode) {
+          if (enemy.id === this.activeBossId) {
+            this.activeBossId = null;
+            this.spawnFloatingText(enemy.x, enemy.y - 106, "🏆 ĐÃ HẠ BOSS!", "#fde047", 18);
+            this.updateEndlessXpHud();
+          }
+          this.addEndlessExperience(enemy);
+        }
 
         const mods = this.buffs.getModifiers();
+        // Award Gold for Armory upgrades (boosted by Gold Rush buff)
+        const goldGain = Math.round((12 + enemy.scoreValue * 0.08) * (1 + mods.goldRushLevel * 0.35));
+        this.gold += goldGain;
+
+        // Headhunter: Headshot kills grant bonus Shield
+        if (opts.isHeadshot && mods.headhunterLevel > 0) {
+          const hhShield = this.player.grantShield(15 * mods.headhunterLevel, CONFIG.SHIELD_DURATION, mods.holyWardLevel);
+          this.spawnFloatingText(this.player.x, this.player.y - 96, `💀 +${hhShield} SHIELD`, "#fbbf24", 13);
+        }
         // Bloodlust: heal % Max HP on enemy kill
         if (mods.lifestealLevel > 0) {
-          const healPct = Math.min(0.45, 0.01 + mods.lifestealLevel * 0.03);
+          const healPct = Math.min(0.5, 0.03 + mods.lifestealLevel * 0.03);
           const healed = this.player.healPercent(healPct);
           if (healed > 0) {
             this.audio.playHeal();
             this.spawnParticles(this.player.x, this.player.y - 36, "#34d399", 10, 130);
             this.spawnFloatingText(this.player.x, this.player.y - 78, `+${healed} HP`, "#34d399", 14);
           }
+        }
+
+        // Venom Nova buff: spread statuses & detonate on status-afflicted enemy kill
+        if (mods.venomNovaLevel > 0 && (enemy.burn || enemy.chill || enemy.poison)) {
+          const novaDmg = Math.max(1, Math.round(this.getEffectiveAttack() * (1.2 + mods.venomNovaLevel * 0.45)));
+          this.shockwaves.push({ x: enemy.x, y: enemy.y - 34, radius: 260, age: 0, maxAge: 0.36, color: "#4ade80" });
+          this.spawnFloatingText(enemy.x, enemy.y - 92, "☣️ BỘC PHÁT!", "#4ade80", 15);
+          this.enemies.forEach((other) => {
+            if (!other.dead && Math.hypot(other.x - enemy.x, other.y - enemy.y) <= 260) {
+              if (enemy.burn) other.burn = { ...enemy.burn, timer: 3.0 };
+              if (enemy.chill) other.chill = { ...enemy.chill, timer: 3.0 };
+              if (enemy.poison) other.poison = { ...enemy.poison, timer: 3.5 };
+              this.applyDamageToEnemy(other, novaDmg, {
+                isHeadshot: false,
+                isCrit: false,
+                isAoe: true,
+                bypassArmor: true,
+                volleyId: opts.volleyId,
+                color: "#4ade80",
+              });
+            }
+          });
         }
 
         const statusCount = (enemy.burn ? 1 : 0) + (enemy.chill ? 1 : 0) + (enemy.poison ? 1 : 0);
@@ -3634,38 +5514,509 @@
       }
     }
 
+    createEnemyProjectile(attacker, opts) {
+      const hasGravityShot = attacker && attacker.buffSet && attacker.buffSet.has("gravity_shot");
+      const proj = new EnemyProjectile({
+        ...opts,
+        radius: hasGravityShot ? Math.round((opts.radius || 6) * 1.25) : opts.radius,
+        endlessMode: this.endlessMode,
+      });
+      if (attacker) {
+        proj.ownerId = attacker.id;
+        if (attacker.buffSet) {
+          proj.chillOnHit = attacker.buffSet.has("frost_aura");
+          proj.flameOnHit = attacker.buffSet.has("flame_weapon");
+          proj.heavyImpact = attacker.buffSet.has("heavy_impact");
+          proj.gravityShot = hasGravityShot;
+        }
+      }
+      this.enemyProjectiles.push(proj);
+      return proj;
+    }
+
     spawnEnemyProjectile(enemy, player) {
+      if (this.endlessMode && Math.abs(enemy.x - player.x) > 980) return;
+
       enemy.attackCount += 1;
-      const startX = enemy.x - 14 * enemy.scale;
+      const dir = player.x < enemy.x ? -1 : 1;
+      enemy.facing = dir;
+      const startX = enemy.x + 14 * enemy.scale * dir;
       const startY = enemy.y - 43 * enemy.scale;
 
       // Solve ballistic trajectory to aim near player (with slight inaccuracy so it feels fair)
       const targetX = player.x + randRange(-26, 26);
       const targetY = player.y - 34 + randRange(-18, 14);
-      const dx = targetX - startX; // negative (moving left)
+      const dx = targetX - startX;
       const dy = targetY - startY;
 
       const flightTime = clamp(Math.abs(dx) / 520 + randRange(0.15, 0.35), 0.7, 1.55);
       const baseVx = dx / flightTime;
       const baseVy = (dy - 0.5 * CONFIG.GRAVITY * flightTime * flightTime) / flightTime;
 
-      const bolts = enemy.type === "elite" && enemy.attackCount % 2 === 0 ? 2 : 1;
+      const baseBolts =
+        enemy.bossRole === "boss"
+          ? 3
+          : enemy.bossRole === "miniboss"
+          ? 2
+          : enemy.type === "elite" && enemy.attackCount % 2 === 0
+          ? 2
+          : 1;
+      const swiftBonus = enemy.buffSet && enemy.buffSet.has("swift_strike") && enemy.attackCount % 2 === 1 ? 1 : 0;
+      const bolts = baseBolts + swiftBonus;
       for (let b = 0; b < bolts; b++) {
-        const vyOffset = bolts === 2 ? (b === 0 ? -55 : 55) : 0;
-        this.enemyProjectiles.push(
-          new EnemyProjectile({
+        const vyOffset = bolts > 1 ? (b - (bolts - 1) * 0.5) * 58 : 0;
+        const isSplitOrb = enemy.bossRole === "miniboss" && enemy.attackCount % 2 === 0 && b === 0;
+        this.createEnemyProjectile(enemy, {
+          x: startX,
+          y: startY,
+          vx: baseVx,
+          vy: baseVy + vyOffset,
+          damage: enemy.damage,
+          color: enemy.accent,
+          radius: enemy.bossRole === "boss" ? 9 : enemy.type === "tank" ? 8 : isSplitOrb ? 7 : 5,
+          kind: isSplitOrb
+            ? "split_orb"
+            : enemy.bossRole === "boss" || enemy.type === "tank"
+            ? "boulder"
+            : "arrow",
+          splitTime: isSplitOrb ? Math.max(0.28, flightTime * 0.45) : 0,
+        });
+      }
+    }
+
+    handleEnemyMeleeAttack(enemy, player) {
+      if (enemy.dead) return;
+      enemy.meleeSwingTimer = 0.28;
+      const dir = player.x < enemy.x ? -1 : 1;
+      enemy.facing = dir;
+      const dist = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+
+      if (dist <= 96 * enemy.scale && Math.abs(player.y - enemy.y) <= 85) {
+        this.shockwaves.push({
+          x: enemy.x + dir * 24,
+          y: enemy.y - 34 * enemy.scale,
+          radius: 75 * enemy.scale,
+          age: 0,
+          maxAge: 0.25,
+          color: enemy.accent,
+        });
+        this.spawnParticles(player.x, player.y - 34, enemy.accent, 14, 175);
+        this.applyDamageToPlayer(enemy.damage, "⚔️ CHÉM CẬN CHIẾN!", {
+          attackerId: enemy.id,
+          chillOnHit: Boolean(enemy.buffSet && enemy.buffSet.has("frost_aura")),
+          flameOnHit: Boolean(enemy.buffSet && enemy.buffSet.has("flame_weapon")),
+          heavyImpact: Boolean(enemy.buffSet && enemy.buffSet.has("heavy_impact")),
+          gravityShot: Boolean(enemy.buffSet && enemy.buffSet.has("gravity_shot")),
+          hitDir: dir,
+        });
+        this.applyVampiricEnemyHeal(enemy);
+        return;
+      }
+
+      // Out of close range or across elevated platform gap: unleash fast blade_wave slashes
+      const startX = enemy.x + 18 * enemy.scale * dir;
+      const startY = enemy.y - 38 * enemy.scale;
+      const dx = player.x - startX;
+      const dy = player.y - 32 - startY;
+      const t = clamp(Math.abs(dx) / 680, 0.48, 1.25);
+      const count =
+        (enemy.bossRole === "boss" ? 3 : enemy.bossRole === "miniboss" ? 2 : 1) +
+        (enemy.buffSet && enemy.buffSet.has("swift_strike") ? 1 : 0);
+
+      for (let i = 0; i < count; i++) {
+        const vyOff = count > 1 ? (i - (count - 1) * 0.5) * 58 : 0;
+        this.createEnemyProjectile(enemy, {
+          x: startX,
+          y: startY,
+          vx: dx / t,
+          vy: (dy - 0.5 * CONFIG.GRAVITY * t * t) / t + vyOff,
+          damage: Math.round(enemy.damage * 0.85),
+          color: enemy.color,
+          radius: enemy.bossRole ? 9 : 7,
+          kind: "blade_wave",
+        });
+      }
+    }
+
+    applyVampiricEnemyHeal(enemy) {
+      if (!enemy || enemy.dead || !enemy.buffSet || !enemy.buffSet.has("vampiric")) return;
+      const healAmt = Math.min(1800, Math.max(8, Math.round(enemy.maxHp * 0.04)));
+      enemy.hp = Math.min(enemy.maxHp, enemy.hp + healAmt);
+      this.spawnFloatingText(enemy.x, enemy.y - 68 * enemy.scale, `🩸 +${healAmt}`, "#f43f5e", 13);
+    }
+
+    handleBossEnrage(boss) {
+      const isBig = boss.bossRole === "boss";
+      this.shake = Math.max(this.shake, isBig ? 10 : 7);
+      this.shockwaves.push({
+        x: boss.x,
+        y: boss.y - 40,
+        radius: isBig ? 150 : 110,
+        age: 0,
+        maxAge: 0.4,
+        color: boss.color,
+      });
+      this.spawnParticles(boss.x, boss.y - 40, boss.color, 26, 230);
+      this.spawnFloatingText(
+        boss.x,
+        boss.y - 115,
+        isBig ? "🔥 GRAND BOSS PHASE 2!" : "⚡ MINI BOSS CUỒNG NỘ!",
+        isBig ? "#fde047" : "#fbcfe8",
+        16
+      );
+
+      // Summon 1 (Mini Boss) or 2 (Grand Boss) minions respecting MAX_ENEMIES_PER_SPAWN = 30
+      const summonCount = isBig ? 2 : 1;
+      const aliveCount = this.enemies.filter((e) => !e.dead).length;
+      const slots = Math.min(summonCount, Math.max(0, CONFIG.MAX_ENEMIES_PER_SPAWN - aliveCount));
+      for (let i = 0; i < slots; i++) {
+        const summonType = isBig ? (i === 0 ? "armored" : "fast") : "fast";
+        const waveScale = (1 + (this.wave - 1) * 0.15) * Math.pow(1.065, Math.max(0, this.wave - 1));
+        let plat = boss.platform;
+        let sx = boss.x + (i === 0 ? -55 : 55);
+        if (this.endlessMode) {
+          this.terrainManager.ensureThrough(sx + 200);
+          plat = this.terrainManager.segmentAhead(sx)?.platform || plat;
+        } else {
+          sx = clamp(sx, plat.x + 24, plat.x + plat.w - 24);
+        }
+        const minion = new Enemy(
+          this.waveManager.nextEnemyId++,
+          ENEMY_TYPES[summonType],
+          plat,
+          waveScale,
+          this.wave
+        );
+        minion.x = sx;
+        minion.y = this.endlessMode ? this.terrainManager.surfaceAt(sx) : plat.y;
+        this.enemies.push(minion);
+      }
+    }
+
+    handleBossSkill(boss, skill, player) {
+      const startX = boss.x + 14 * boss.scale * (player.x < boss.x ? -1 : 1);
+      const startY = boss.y - 44 * boss.scale;
+
+      if (skill === "blink") {
+        this.spawnParticles(boss.x, boss.y - 40, "#ec4899", 22, 220);
+        this.spawnFloatingText(boss.x, boss.y - 98, "⚡ SHADOW BLINK!", "#fbcfe8", 14);
+        boss.attackCooldown = 0.25;
+        this.spawnEnemyProjectile(boss, player);
+      } else if (skill === "meteor") {
+        const center = boss.meteorTargetX || player.x;
+        const count = boss.isApexBoss ? 6 : boss.enraged ? 4 : 3;
+        this.shake = Math.max(this.shake, boss.isApexBoss ? 11 : 8);
+        this.spawnFloatingText(boss.x, boss.y - 110, "☄️ MƯA THIÊN THẠCH!", "#f97316", 16);
+        for (let i = 0; i < count; i++) {
+          const offset = (i - (count - 1) * 0.5) * 90 + randRange(-25, 25);
+          this.createEnemyProjectile(boss, {
+            x: center + offset,
+            y: -40 - i * 42,
+            vx: randRange(-38, 38),
+            vy: boss.isApexBoss ? 240 : 190,
+            damage: Math.round(boss.damage * (boss.isApexBoss ? 1.05 : 0.9)),
+            color: "#f97316",
+            radius: boss.isApexBoss ? 11 : 10,
+            kind: "meteor",
+          });
+        }
+      } else if (skill === "shockwave_barrage") {
+        const count = boss.isApexBoss ? 5 : 3;
+        this.shake = Math.max(this.shake, 8);
+        this.spawnParticles(startX, startY, "#ef4444", 22, 240);
+        this.spawnFloatingText(boss.x, boss.y - 110, "🔥 BÃO ĐẠN HỦY DIỆT!", "#ef4444", 16);
+        const dx = player.x - startX;
+        const dy = player.y - 32 - startY;
+        for (let i = 0; i < count; i++) {
+          const t = clamp(Math.abs(dx) / 680 + (i - (count - 1) * 0.5) * 0.08, 0.55, 1.35);
+          const vx = dx / t;
+          const vy = (dy - 0.5 * CONFIG.GRAVITY * t * t) / t + (i - (count - 1) * 0.5) * 42;
+          this.createEnemyProjectile(boss, {
             x: startX,
             y: startY,
-            vx: baseVx,
-            vy: baseVy + vyOffset,
-            damage: enemy.damage,
-            color: enemy.accent,
-            radius: enemy.type === "tank" ? 8 : 5,
-            kind: enemy.type === "tank" ? "boulder" : "arrow",
-            endlessMode: this.endlessMode,
-          })
+            vx,
+            vy,
+            damage: Math.round(boss.damage * 0.85),
+            color: "#ef4444",
+            radius: 8,
+            kind: "fire_wave",
+          });
+        }
+      } else if (skill === "gravity_vortex") {
+        player.vortexTimer = 2.4;
+        player.vortexDir = boss.x > player.x ? 1 : -1;
+        this.shockwaves.push({ x: player.x, y: player.y - 36, radius: 130, age: 0, maxAge: 0.45, color: "#c084fc" });
+        this.spawnParticles(player.x, player.y - 36, "#c084fc", 24, 210);
+        this.spawnFloatingText(boss.x, boss.y - 110, "🌀 XOÁY TRỌNG LỰC!", "#c084fc", 16);
+        const dx = player.x - startX;
+        const dy = player.y - 36 - startY;
+        const t = clamp(Math.abs(dx) / 560, 0.7, 1.4);
+        this.createEnemyProjectile(boss, {
+          x: startX,
+          y: startY,
+          vx: dx / t,
+          vy: (dy - 0.5 * CONFIG.GRAVITY * t * t) / t,
+          damage: Math.round(boss.damage * 1.1),
+          color: "#c084fc",
+          radius: 9,
+          kind: "vortex_bolt",
+        });
+      } else if (skill === "void_barrier") {
+        boss.eliteShield += 3;
+        if (boss.healSkillUses < 2) {
+          boss.healSkillUses += 1;
+          const healAmt = Math.round(boss.maxHp * 0.04);
+          boss.hp = Math.min(boss.maxHp, boss.hp + healAmt);
+          this.spawnFloatingText(boss.x, boss.y - 135, `+${healAmt.toLocaleString()} HP`, "#4ade80", 14);
+        }
+        this.audio.playArmorClang();
+        this.shockwaves.push({ x: boss.x, y: boss.y - 40, radius: 145, age: 0, maxAge: 0.4, color: "#fde047" });
+        this.spawnParticles(boss.x, boss.y - 40, "#fde047", 26, 220);
+        this.spawnFloatingText(boss.x, boss.y - 112, "🛡️ GIÁP HƯ KHÔNG (+3 KHIÊN)!", "#fde047", 15);
+      } else if (skill === "doom_summon") {
+        this.shake = Math.max(this.shake, 10);
+        this.spawnParticles(boss.x, boss.y - 40, "#ec4899", 26, 230);
+        this.spawnFloatingText(boss.x, boss.y - 115, "💀 TRIỆU HỒI & PHÂN TÁCH!", "#fb7185", 16);
+        const summonPool = ["elite", "armored", "fast"];
+        const aliveCount = this.enemies.filter((e) => !e.dead).length;
+        const slots = Math.min(3, Math.max(0, CONFIG.MAX_ENEMIES_PER_SPAWN - aliveCount));
+        const waveScale = (1 + (this.wave - 1) * 0.15) * Math.pow(1.065, Math.max(0, this.wave - 1));
+        for (let i = 0; i < slots; i++) {
+          let plat = boss.platform;
+          let sx = boss.x + (i - 1) * 58;
+          if (this.endlessMode) {
+            this.terrainManager.ensureThrough(sx + 200);
+            plat = this.terrainManager.segmentAhead(sx)?.platform || plat;
+          } else {
+            sx = clamp(sx, plat.x + 24, plat.x + plat.w - 24);
+          }
+          const minion = new Enemy(
+            this.waveManager.nextEnemyId++,
+            ENEMY_TYPES[summonPool[i]],
+            plat,
+            waveScale,
+            this.wave
+          );
+          minion.x = sx;
+          minion.y = this.endlessMode ? this.terrainManager.surfaceAt(sx) : plat.y;
+          this.enemies.push(minion);
+        }
+        const dx = player.x - startX;
+        const dy = player.y - 34 - startY;
+        const baseT = clamp(Math.abs(dx) / 540, 0.7, 1.45);
+        for (let b = 0; b < 3; b++) {
+          this.createEnemyProjectile(boss, {
+            x: startX,
+            y: startY,
+            vx: dx / baseT,
+            vy: (dy - 0.5 * CONFIG.GRAVITY * baseT * baseT) / baseT + (b - 1) * 65,
+            damage: Math.round(boss.damage * 0.85),
+            color: "#fbcfe8",
+            radius: 7,
+            kind: "split_orb",
+            splitTime: Math.max(0.28, baseT * 0.45),
+          });
+        }
+      } else if (skill === "leap_slam") {
+        boss.meleeSwingTimer = 0.38;
+        this.shake = Math.max(this.shake, boss.isApexBoss ? 12 : 8);
+        if (this.endlessMode) {
+          const dir = player.x < boss.x ? -1 : 1;
+          boss.x = clamp(player.x - dir * 90, boss.x - 320, boss.x + 320);
+          boss.y = this.terrainManager.surfaceAt(boss.x);
+        }
+        this.shockwaves.push({
+          x: boss.x,
+          y: boss.y - 20,
+          radius: 175,
+          age: 0,
+          maxAge: 0.42,
+          color: "#fb923c",
+        });
+        this.spawnParticles(boss.x, boss.y - 16, "#fb923c", 28, 250);
+        this.spawnFloatingText(boss.x, boss.y - 115, "💥 NHẢY BỔ ĐỊA CHẤN!", "#fb923c", 16);
+        if (Math.hypot(player.x - boss.x, player.y - boss.y) <= 145) {
+          this.applyDamageToPlayer(Math.round(boss.damage * 1.15), "💥 ĐỊA CHẤN!", {
+            attackerId: boss.id,
+            chillOnHit: Boolean(boss.buffSet && boss.buffSet.has("frost_aura")),
+            flameOnHit: Boolean(boss.buffSet && boss.buffSet.has("flame_weapon")),
+            heavyImpact: Boolean(boss.buffSet && boss.buffSet.has("heavy_impact")),
+          });
+          this.applyVampiricEnemyHeal(boss);
+        } else {
+          const dx = player.x - startX;
+          const dy = player.y - 32 - startY;
+          const t = clamp(Math.abs(dx) / 640, 0.5, 1.2);
+          for (let i = -1; i <= 1; i++) {
+            this.createEnemyProjectile(boss, {
+              x: startX,
+              y: startY,
+              vx: dx / t,
+              vy: (dy - 0.5 * CONFIG.GRAVITY * t * t) / t + i * 50,
+              damage: Math.round(boss.damage * 0.85),
+              color: "#fb923c",
+              radius: 9,
+              kind: "blade_wave",
+            });
+          }
+        }
+      } else if (skill === "whirlwind_slash") {
+        boss.meleeSwingTimer = 0.4;
+        this.shake = Math.max(this.shake, 7.5);
+        this.shockwaves.push({
+          x: boss.x,
+          y: boss.y - 42,
+          radius: 135,
+          age: 0,
+          maxAge: 0.35,
+          color: "#fb7185",
+        });
+        this.spawnFloatingText(boss.x, boss.y - 110, "🌪️ XOÁY KIẾM 3 TIA!", "#fb7185", 15);
+        const dx = player.x - startX;
+        const dy = player.y - 32 - startY;
+        const t = clamp(Math.abs(dx) / 680, 0.5, 1.2);
+        for (let i = -1; i <= 1; i++) {
+          this.createEnemyProjectile(boss, {
+            x: startX,
+            y: startY,
+            vx: dx / t,
+            vy: (dy - 0.5 * CONFIG.GRAVITY * t * t) / t + i * 68,
+            damage: Math.round(boss.damage * 0.8),
+            color: "#fb7185",
+            radius: 8,
+            kind: "blade_wave",
+          });
+        }
+      } else if (skill === "crescent_storm") {
+        boss.meleeSwingTimer = 0.45;
+        const count = boss.isApexBoss ? 7 : 5;
+        this.shake = Math.max(this.shake, boss.isApexBoss ? 11 : 8.5);
+        this.spawnParticles(startX, startY, "#facc15", 26, 260);
+        this.spawnFloatingText(boss.x, boss.y - 115, "⚔️ BÃO KIẾM KHÍ!", "#facc15", 16);
+        const dx = player.x - startX;
+        const dy = player.y - 32 - startY;
+        for (let i = 0; i < count; i++) {
+          const t = clamp(Math.abs(dx) / 700 + (i - (count - 1) * 0.5) * 0.06, 0.48, 1.25);
+          this.createEnemyProjectile(boss, {
+            x: startX,
+            y: startY,
+            vx: dx / t,
+            vy: (dy - 0.5 * CONFIG.GRAVITY * t * t) / t + (i - (count - 1) * 0.5) * 44,
+            damage: Math.round(boss.damage * 0.88),
+            color: "#facc15",
+            radius: 9,
+            kind: "blade_wave",
+          });
+        }
+      }
+    }
+
+    applyDamageToPlayer(rawDmg, customText = null, fx = {}) {
+      if (!this.player || this.state !== GAME_STATE.PLAYING) return null;
+      const mods = this.buffs.getModifiers();
+      if (mods.windWalkerLevel > 0) {
+        const evadeChance = Math.min(0.4, 0.08 + mods.windWalkerLevel * 0.05);
+        if (Math.random() < evadeChance) {
+          this.spawnParticles(this.player.x, this.player.y - 36, "#2dd4bf", 12, 160);
+          this.spawnFloatingText(this.player.x, this.player.y - 84, "🦅 DODGE!", "#2dd4bf", 15);
+          return { dodged: true, died: false, shieldAbsorbed: 0, hpDamage: 0 };
+        }
+      }
+
+      if (fx.chillOnHit) {
+        this.player.chillTimer = Math.max(this.player.chillTimer, 2.0);
+        this.spawnFloatingText(this.player.x, this.player.y - 102, "❄️ BỊ LÀM CHẬM!", "#38bdf8", 13);
+      }
+      if (fx.flameOnHit) {
+        this.player.burnTimer = Math.max(this.player.burnTimer, 2.5);
+      }
+      if (this.endlessMode) {
+        if (fx.heavyImpact) this.player.x = Math.max(20, this.player.x + (fx.hitDir || -1) * 28);
+        if (fx.gravityShot) this.player.x = Math.max(20, this.player.x - (fx.hitDir || -1) * 20);
+      }
+
+      const hitResult = this.player.takeDamage(rawDmg, mods.ironWillLevel, mods.thornsLevel);
+      this.shake = Math.max(this.shake, hitResult.hpDamage > 0 ? 7 : 3.5);
+
+      if (hitResult.shieldAbsorbed > 0) {
+        this.audio.playArmorClang();
+        this.spawnParticles(this.player.x, this.player.y - 36, "#38bdf8", 14, 170);
+        this.spawnFloatingText(
+          this.player.x,
+          this.player.y - 88,
+          hitResult.shieldBroke ? "SHIELD BROKEN!" : `🛡️ -${hitResult.shieldAbsorbed}`,
+          "#7dd3fc",
+          14
+        );
+        if (hitResult.shieldBroke && mods.frostNovaLevel > 0) {
+          this.triggerFrostNova(this.player.x, this.player.y - 36, mods.frostNovaLevel);
+        }
+      }
+
+      if (hitResult.hpDamage > 0) {
+        this.audio.playPlayerHurt();
+        this.spawnImpactEffect(this.player.x, this.player.y - 36, "#fb7185", true);
+        this.spawnParticles(this.player.x, this.player.y - 36, "#fb7185", 14, 160);
+        const msg = customText ? `${customText} -${hitResult.hpDamage}` : `-${hitResult.hpDamage}`;
+        this.spawnFloatingText(this.player.x, this.player.y - 72, msg, "#fb7185", 16);
+      } else if (customText) {
+        this.spawnFloatingText(this.player.x, this.player.y - 108, customText, "#fde047", 13);
+      }
+
+      // Player-only Giáp Gai (Thorns): reflect true damage back at the attacking enemy!
+      if (mods.thornsLevel > 0 && fx.attackerId) {
+        const attacker = this.enemies.find((e) => e.id === fx.attackerId && !e.dead);
+        if (attacker) {
+          const thornsDmg = Math.max(
+            8,
+            Math.round(this.getEffectiveAttack() * (0.8 + mods.thornsLevel * 0.4))
+          );
+          this.spawnParticles(attacker.x, attacker.y - 36 * attacker.scale, "#a3e635", 12, 160);
+          this.spawnFloatingText(attacker.x, attacker.y - 82 * attacker.scale, "🌵 GIÁP GAI!", "#a3e635", 13);
+          this.applyDamageToEnemy(attacker, thornsDmg, {
+            isHeadshot: false,
+            isCrit: false,
+            bypassArmor: true,
+            color: "#a3e635",
+          });
+        }
+      }
+
+      // Holy Ward emergency death-save
+      if (hitResult.died && mods.holyWardLevel > 0 && this.player.holyWardCd <= 0) {
+        this.player.holyWardCd = 35;
+        this.player.hp = Math.max(1, Math.round(this.player.maxHp * 0.3));
+        const reviveShield = this.player.grantShield(
+          100 * mods.holyWardLevel,
+          CONFIG.SHIELD_DURATION,
+          mods.holyWardLevel
+        );
+        hitResult.died = false;
+        hitResult.revivedByHolyWard = true;
+        this.shockwaves.push({
+          x: this.player.x,
+          y: this.player.y - 36,
+          radius: 170,
+          age: 0,
+          maxAge: 0.42,
+          color: "#fde047",
+        });
+        this.spawnParticles(this.player.x, this.player.y - 36, "#fde047", 28, 240);
+        this.spawnFloatingText(
+          this.player.x,
+          this.player.y - 98,
+          `🕊️ THÁNH KHIÊN HỒI SINH (+${reviveShield}🛡️)!`,
+          "#fde047",
+          16
         );
       }
+
+      this.updateHUD();
+
+      if (hitResult.died) {
+        this.triggerGameOver();
+      }
+      return hitResult;
     }
 
     handleEnemyProjectileCollisions(proj) {
@@ -3688,6 +6039,15 @@
         if (CollisionSystem.segmentIntersectsRect(x1, y1, x2, y2, p.x, p.y, p.w, p.h) !== null) {
           proj.remove = true;
           this.spawnParticles(proj.x, proj.y, "#64748b", 5, 80);
+          return;
+        }
+      }
+
+      if (this.endlessMode) {
+        const surfY = this.terrainManager.surfaceAt(proj.x);
+        if (proj.y >= surfY) {
+          proj.remove = true;
+          this.spawnParticles(proj.x, surfY, "#64748b", 5, 80);
           return;
         }
       }
@@ -3717,32 +6077,17 @@
       if (tHead !== null || tBody !== null) {
         proj.remove = true;
         const dmg = tHead !== null ? Math.round(proj.damage * 1.35) : proj.damage;
-        const mods = this.buffs.getModifiers();
-        const hitResult = this.player.takeDamage(dmg, mods.ironWillLevel);
-        this.shake = Math.max(this.shake, hitResult.hpDamage > 0 ? 7 : 3.5);
-
-        if (hitResult.shieldAbsorbed > 0) {
-          this.audio.playArmorClang();
-          this.spawnParticles(this.player.x, this.player.y - 36, "#38bdf8", 14, 170);
-          this.spawnFloatingText(
-            this.player.x,
-            this.player.y - 88,
-            hitResult.shieldBroke ? "SHIELD BROKEN!" : `🛡️ -${hitResult.shieldAbsorbed}`,
-            "#7dd3fc",
-            14
-          );
-        }
-
-        if (hitResult.hpDamage > 0) {
-          this.audio.playPlayerHurt();
-          this.spawnImpactEffect(this.player.x, this.player.y - 36, "#fb7185", true);
-          this.spawnParticles(this.player.x, this.player.y - 36, "#fb7185", 14, 160);
-          this.spawnFloatingText(this.player.x, this.player.y - 72, `-${hitResult.hpDamage}`, "#fb7185", 17);
-        }
-        this.updateHUD();
-
-        if (hitResult.died) {
-          this.triggerGameOver();
+        const hitRes = this.applyDamageToPlayer(dmg, null, {
+          attackerId: proj.ownerId || null,
+          chillOnHit: Boolean(proj.chillOnHit),
+          flameOnHit: Boolean(proj.flameOnHit),
+          heavyImpact: Boolean(proj.heavyImpact),
+          gravityShot: Boolean(proj.gravityShot),
+          hitDir: proj.vx >= 0 ? 1 : -1,
+        });
+        if (hitRes && !hitRes.dodged && proj.ownerId) {
+          const owner = this.enemies.find((e) => e.id === proj.ownerId && !e.dead);
+          if (owner) this.applyVampiricEnemyHeal(owner);
         }
       }
     }
@@ -3782,10 +6127,10 @@
       this.storage.updateHighs(this.score.totalScore, this.wave);
 
       // Wave Gold reward + Percentage HP Heal
-      const waveGold = 25 + this.wave * 5;
-      this.gold += waveGold;
       const mods = this.buffs.getModifiers();
-      const healPct = 0.1 + mods.lifestealLevel * 0.05;
+      const waveGold = Math.round((30 + this.wave * 8) * (1 + mods.goldRushLevel * 0.35));
+      this.gold += waveGold;
+      const healPct = 0.12 + mods.lifestealLevel * 0.06;
       const healed = this.player.healPercent(healPct);
 
       this.dom.wcTitle.textContent = `WAVE ${this.wave} CLEARED!`;
@@ -3830,15 +6175,18 @@
 
     renderBuffSelection(options) {
       this.pendingBuffOptions = options;
+      const keyboardOnly = this.endlessMode;
       this.dom.buffCardsContainer.innerHTML = "";
-      this.dom.buffSubtitle.textContent =
-        "Nhấp/chạm vào thẻ hoặc nhấn phím 1, 2, 3 để chọn buff.";
+      this.dom.buffCardsContainer.classList.toggle("keyboard-only", keyboardOnly);
+      this.dom.buffSubtitle.textContent = keyboardOnly
+        ? "Chế độ địa hình vô tận: Chỉ có thể chọn buff bằng cách nhấn phím 1, 2 hoặc 3."
+        : "Nhấp/chạm vào thẻ hoặc nhấn phím 1, 2, 3 để chọn buff.";
 
       options.forEach((def, index) => {
         const curLv = this.buffs.getLevel(def.id);
         const nextLv = curLv + 1;
-        const card = document.createElement("button");
-        card.type = "button";
+        const card = document.createElement(keyboardOnly ? "div" : "button");
+        if (!keyboardOnly) card.type = "button";
         card.className = "buff-card";
         card.style.setProperty("--card-accent", def.color);
         card.innerHTML = `
@@ -3848,12 +6196,14 @@
           <div class="buff-card-name">${def.name}</div>
           <div class="buff-card-level">${curLv === 0 ? "Mới • Cấp 1" : `Nâng cấp: Lv.${curLv} → Lv.${nextLv}`}</div>
           <div class="buff-card-desc">${def.describe(nextLv)}</div>
-          <div class="buff-card-cta">Chọn nâng cấp →</div>
+          <div class="buff-card-cta">${keyboardOnly ? `Nhấn phím ${index + 1}` : "Chọn nâng cấp →"}</div>
         `;
-        card.addEventListener("pointerup", (event) => {
-          if (event.pointerType === "touch") this.chooseBuff(index);
-        });
-        card.addEventListener("click", () => this.chooseBuff(index));
+        if (!keyboardOnly) {
+          card.addEventListener("pointerup", (event) => {
+            if (event.pointerType === "touch") this.chooseBuff(index);
+          });
+          card.addEventListener("click", () => this.chooseBuff(index));
+        }
         this.dom.buffCardsContainer.appendChild(card);
       });
     }
@@ -3867,6 +6217,8 @@
       this.audio.playBuffSelect();
       this.renderBuffStrip();
       if (this.endlessMode) {
+        const mods = this.buffs.getModifiers();
+        this.player.syncMaxHp(mods.ironWillLevel, mods.titanHeartLevel);
         this.grantLevelAegisShield();
         this.showScreen(GAME_STATE.PLAYING);
         this.updateHUD();

@@ -111,11 +111,11 @@
           <div class="howto-box">
             <div class="howto-title">Hướng dẫn nhanh</div>
             <ul>
-              <li><strong>Chuột trái: nhấn giữ &amp; kéo ngược</strong> tại nhân vật (hoặc vùng bắn) để chỉnh góc và lực kéo cung.</li>
-              <li><strong>Thả tay</strong> để bắn theo quỹ đạo parabol; kéo về tâm để hủy phát bắn.</li>
+              <li><strong>Di chuyển chuột</strong> để ngắm quỹ đạo parabol và <strong>bấm chuột trái</strong> để bắn ngay (giữ chuột để bắn liên tục). Trên cảm ứng có thể kéo ngược để ngắm &amp; thả tay.</li>
+              <li>Khi <strong>không có Homing Arrow</strong> hoặc <strong>chưa có địch</strong>, mũi tên bắn theo vị trí trỏ chuột; khi có Homing Arrow và có địch, phát bấm chuột tự hướng về địch gần nhất.</li>
               <li>Nhắm vào <strong>đầu (Headshot)</strong> để nhân sát thương, bắn trúng <strong>Ngọc Tiếp Tế</strong> trên không để nhận 🛡️ Lá chắn, 💚 Hồi % HP hoặc ⚔️ Tăng Attack!</li>
-              <li>Chế độ sinh tồn: di chuyển bằng <strong>A/D</strong> hoặc <strong>←/→</strong>; nhấn <strong>W</strong> hoặc <strong>↑</strong> để nhảy hai lần. Nhấn <strong>chuột trái</strong> để bắn về vị trí trỏ chuột; kéo ngược để chỉnh quỹ đạo, kể cả bắn sang trái.</li>
-              <li>Khi lên cấp, chọn buff bằng cách nhấn <strong>1, 2 hoặc 3</strong>. Aegis Shield tích lũy lá chắn +55 mỗi cấp buff, không giới hạn lượng lá chắn.</li>
+              <li>Chế độ sinh tồn: di chuyển bằng <strong>A/D</strong> hoặc <strong>←/→</strong>; nhấn <strong>W</strong> hoặc <strong>↑</strong> để nhảy hai lần.</li>
+              <li>Trong chế độ địa hình vô tận, khi lên cấp <strong>chỉ có thể chọn buff bằng phím 1, 2 hoặc 3</strong>. Từ <strong>Level 5 trở đi</strong>, buff <strong>Homing Arrow</strong> bị xóa bỏ hoàn toàn; ở các mốc <strong>Level 5, 10, 15...</strong> phải hạ gục <strong>Mini Boss / Grand Boss</strong> (có kỹ năng riêng) mới được qua cấp tiếp theo.</li>
             </ul>
           </div>
         </div>
@@ -190,26 +190,26 @@
               <button id="btn-up-atk" class="shop-btn" type="button">
                 <span class="shop-icon">⚔️</span>
                 <span class="shop-name">Nâng cấp Attack</span>
-                <span id="shop-atk-sub" class="shop-sub">+12% ATK (Lv.0)</span>
-                <span id="shop-atk-cost" class="shop-cost">🪙 40</span>
+                <span id="shop-atk-sub" class="shop-sub">+25% ATK nhân dồn (Lv.0)</span>
+                <span id="shop-atk-cost" class="shop-cost">🪙 35</span>
               </button>
               <button id="btn-up-shield" class="shop-btn" type="button">
                 <span class="shop-icon">🛡️</span>
                 <span class="shop-name">Lá chắn tạm thời</span>
-                <span id="shop-shield-sub" class="shop-sub">+35 Shield (22s)</span>
+                <span id="shop-shield-sub" class="shop-sub">+45 Shield (22s)</span>
                 <span id="shop-shield-cost" class="shop-cost">🪙 30</span>
               </button>
               <button id="btn-up-heal" class="shop-btn" type="button">
                 <span class="shop-icon">💚</span>
-                <span class="shop-name">Hồi 25% Máu</span>
-                <span id="shop-heal-sub" class="shop-sub">+25 HP</span>
+                <span class="shop-name">Hồi 30% Máu</span>
+                <span id="shop-heal-sub" class="shop-sub">+30 HP</span>
                 <span id="shop-heal-cost" class="shop-cost">🪙 25</span>
               </button>
             </div>
           </div>
 
           <div class="wc-footer">
-            <div class="heal-note" id="wc-heal-note">+10% HP hồi phục chuẩn bị cho Wave tiếp theo</div>
+            <div class="heal-note" id="wc-heal-note">+12% HP hồi phục chuẩn bị cho Wave tiếp theo</div>
             <button id="btn-next-wave" class="btn btn-primary" type="button">Wave tiếp theo →</button>
           </div>
         </div>
@@ -321,7 +321,7 @@
           <span id="hud-timer" class="hud-value">0.0s</span>
         </div>
         <div class="controls-hint">
-          <strong>Chuột trái</strong> Kéo ngắm / bắn &bull; <strong>W / ↑</strong> Nhảy 2 lần &bull; <strong>1–3</strong> Chọn buff
+          <strong>Di chuyển chuột</strong> Ngắm &bull; <strong>Bấm chuột trái</strong> Bắn ngay &bull; <strong>W / ↑</strong> Nhảy 2 lần &bull; <strong>1–3</strong> Chọn buff
         </div>
       </div>
     </footer>
